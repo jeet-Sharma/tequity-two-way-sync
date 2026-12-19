@@ -2,7 +2,7 @@
 
 Author: Tequity Round 1 exercise
 Date: 2026-12-19
-Status: for review (revision 4 — architecture unchanged; correctness and honesty fixes)
+Status: for review (revision 5 — architecture unchanged; correctness and honesty fixes)
 
 This document holds the **single** list of assumptions for this project.
 `docs/01-requirements.md` is the companion requirements document and points here.
