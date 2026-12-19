@@ -1,0 +1,127 @@
+import { assertKnownField, type RecordType, type Source } from './db.ts'
+
+export type Change = {
+  recordType: RecordType
+  recordId: number
+  fieldName: string
+  newValue: string | null
+  changedBy: string
+  changedAt: string                 // ISO-8601, compared as text
+  source: Source
+  timeIsApproximate?: boolean       // default false
+  causedByEventId?: string | null
+  note?: string | null
+}
+
+export type FieldState = {
+  changed_at: string
+  changed_by: string
+  source: Source
+  time_is_approximate: 0 | 1
+  last_sent_value: string | null
+}
+
+const TABLE: Record<RecordType, string> = { customer: 'customers', contact: 'contacts' }
+
+function requireRecord(db: any, t: RecordType, id: number): void {
+  const row = db.prepare(`SELECT id FROM ${TABLE[t]} WHERE id = ?`).get(id)
+  if (!row) throw new Error(`no ${t} with id ${id}`)
+}
+
+export function getValue(db: any, t: RecordType, id: number, field: string): string | null {
+  assertKnownField(t, field)
+  const row = db.prepare(`SELECT ${field} AS v FROM ${TABLE[t]} WHERE id = ?`).get(id)
+  return row ? (row.v as string | null) : null
+}
+
+export function getFieldState(
+  db: any, t: RecordType, id: number, field: string,
+): FieldState | undefined {
+  return db.prepare(
+    'SELECT * FROM field_state WHERE record_type=? AND record_id=? AND field_name=?',
+  ).get(t, id, field) as FieldState | undefined
+}
+
+function writeHistory(db: any, c: Change, oldValue: string | null, outcome: string): void {
+  db.prepare(
+    `INSERT INTO field_history
+       (record_type, record_id, field_name, old_value, new_value,
+        changed_by, changed_at, source, outcome, caused_by_event_id, note)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(
+    c.recordType, c.recordId, c.fieldName, oldValue, c.newValue,
+    c.changedBy, c.changedAt, c.source, outcome,
+    c.causedByEventId ?? null, c.note ?? null,
+  )
+}
+
+/**
+ * The value wins. Writes the value, the record's updated_at, the field_state row
+ * and an 'applied' history row carrying both the old and the new value — all in
+ * one transaction.
+ */
+export function applyChange(db: any, c: Change): void {
+  assertKnownField(c.recordType, c.fieldName)
+  requireRecord(db, c.recordType, c.recordId)
+  const oldValue = getValue(db, c.recordType, c.recordId, c.fieldName)
+
+  db.exec('BEGIN')
+  try {
+    db.prepare(
+      `UPDATE ${TABLE[c.recordType]} SET ${c.fieldName} = ?, updated_at = ? WHERE id = ?`,
+    ).run(c.newValue, c.changedAt, c.recordId)
+
+    db.prepare(
+      `INSERT INTO field_state
+         (record_type, record_id, field_name, changed_at, changed_by, source, time_is_approximate)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (record_type, record_id, field_name) DO UPDATE SET
+         changed_at = excluded.changed_at,
+         changed_by = excluded.changed_by,
+         source = excluded.source,
+         time_is_approximate = excluded.time_is_approximate`,
+    ).run(
+      c.recordType, c.recordId, c.fieldName, c.changedAt, c.changedBy, c.source,
+      c.timeIsApproximate ? 1 : 0,
+    )
+
+    writeHistory(db, c, oldValue, 'applied')
+    db.exec('COMMIT')
+  } catch (e) {
+    db.exec('ROLLBACK')
+    throw e
+  }
+}
+
+/**
+ * The change lost. Nothing but a history row is written — the brief counts a
+ * dropped earlier value as a lost change, so the loser stays on record with its
+ * real author and time.
+ */
+export function recordSuperseded(db: any, c: Change): void {
+  assertKnownField(c.recordType, c.fieldName)
+  const keptValue = getValue(db, c.recordType, c.recordId, c.fieldName)
+  writeHistory(db, c, keptValue, 'superseded')
+}
+
+/**
+ * Move the ordering clock only. changed_by and source are deliberately left
+ * alone: spec §4 — changed_at says when this value was last confirmed, not who
+ * did something. Authorship lives in field_history.
+ */
+export function touchChangedAt(
+  db: any, t: RecordType, id: number, field: string, at: string,
+): void {
+  db.prepare(
+    'UPDATE field_state SET changed_at = ? WHERE record_type=? AND record_id=? AND field_name=?',
+  ).run(at, t, id, field)
+}
+
+/** Only the worker calls this. Nothing on the inbound path may. */
+export function setLastSentValue(
+  db: any, t: RecordType, id: number, field: string, v: string | null,
+): void {
+  db.prepare(
+    'UPDATE field_state SET last_sent_value = ? WHERE record_type=? AND record_id=? AND field_name=?',
+  ).run(v, t, id, field)
+}
