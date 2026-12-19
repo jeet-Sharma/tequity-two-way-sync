@@ -255,26 +255,33 @@ rather than implying otherwise.
 
 ## 9. Git history
 
-Sixteen commits, in order, nothing squashed or rewritten. The five
-documentation commits that come before the code are the record of the design
-settling down; the ten build commits are one per task; the last is the fix pass
-from the final review.
+Every commit is listed below, in order. Nothing was squashed or rewritten.
+
+The five documentation commits at the bottom are the record of the design
+settling down before any code existed. The ten above them are one per build
+task. Above those sit the fix pass from the independent review, a correction to
+a stale figure in the design's self-check table, this submission package, and
+the line-ending fix that keeps the raw chat history byte-for-byte through a
+clone. One further commit adds this corrected summary.
 
 ```
-f48e321  review fixes: one ordering bug, the brief's wire format, and five smaller holes
-ce8486f  demo: one command that proves the graded rules, and the README
-3ac5093  sweep: fixed 24h window, approximate times, stated history limitation
-e43c54f  inbound path: signed front door, store-then-ack, duplicate and out-of-order
-592238d  worker: one version gate, safe creates, http classification, restart recovery
-ef0ab4f  ratelimit: one shared budget for writes, retries and sweep reads
-6982cab  portal: save and queue in one transaction, version bumped on every edit
-158e6dc  fake salesforce: real http, real rate cap, second-rounded timestamps
-6dc2f99  inbound: one rule for every incoming change, with the loop rule under test
-9052691  state: per-field value, metadata and append-only history with old values
-d00a24a  schema: six tables, with the queue key and salesforce_id uniqueness pinned
-4cd8bde  Implementation plan: 10 TDD tasks, no code yet
-ef5bdf4  Design rev 5: close remaining correctness gaps found in review
-3cb902b  docs: design v4 - eight correctness and honesty fixes, architecture unchanged
-19a1bd5  docs: design v3 - correctness fixes after review, architecture unchanged
-908f1e9  chore: add Round 1 problem statement and requirements analysis
+e0ed785 keep the raw chat history byte-for-byte through a checkout
+b8e45e1 submission: the unedited AI chat history, and an engineering summary
+628780a design: correct the drain figures in the self-check table
+f48e321 review fixes: one ordering bug, the brief's wire format, and five smaller holes
+ce8486f demo: one command that proves the graded rules, and the README
+3ac5093 sweep: fixed 24h window, approximate times, stated history limitation under test
+e43c54f inbound path: signed front door, store-then-ack, duplicate and out-of-order under test
+592238d worker: one version gate, safe creates, http classification and restart recovery
+ef0ab4f ratelimit: one shared budget for writes, retries and sweep reads
+6982cab portal: save and queue in one transaction, version bumped on every edit
+158e6dc fake salesforce: real http, real rate cap, second-rounded timestamps
+6dc2f99 inbound: one rule for every incoming change, with the loop rule under test
+9052691 state: per-field value, metadata and append-only history with old values
+d00a24a schema: six tables, with the queue key and salesforce_id uniqueness pinned by tests
+4cd8bde Implementation plan: 10 TDD tasks, no code yet
+ef5bdf4 Design rev 5: close remaining correctness gaps found in review
+3cb902b docs: design v4 - eight correctness and honesty fixes, architecture unchanged
+19a1bd5 docs: design v3 - correctness fixes after review, architecture unchanged
+908f1e9 chore: add Round 1 problem statement and requirements analysis
 ```
