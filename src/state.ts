@@ -23,6 +23,28 @@ export type FieldState = {
 
 const TABLE: Record<RecordType, string> = { customer: 'customers', contact: 'contacts' }
 
+// Re-entrant transactions. applyChange needs its three writes to be atomic, and
+// savePortalEdit needs several applyChange calls plus a queue row to be atomic
+// together. SQLite has no nested BEGIN, so inner calls join the outer transaction.
+const depth = new WeakMap<object, number>()
+
+export function withTransaction<T>(db: any, fn: () => T): T {
+  const d = depth.get(db) ?? 0
+  if (d > 0) { depth.set(db, d + 1); try { return fn() } finally { depth.set(db, d) } }
+  db.exec('BEGIN')
+  depth.set(db, 1)
+  try {
+    const out = fn()
+    db.exec('COMMIT')
+    return out
+  } catch (e) {
+    db.exec('ROLLBACK')
+    throw e
+  } finally {
+    depth.set(db, 0)
+  }
+}
+
 function requireRecord(db: any, t: RecordType, id: number): void {
   const row = db.prepare(`SELECT id FROM ${TABLE[t]} WHERE id = ?`).get(id)
   if (!row) throw new Error(`no ${t} with id ${id}`)
@@ -65,8 +87,7 @@ export function applyChange(db: any, c: Change): void {
   requireRecord(db, c.recordType, c.recordId)
   const oldValue = getValue(db, c.recordType, c.recordId, c.fieldName)
 
-  db.exec('BEGIN')
-  try {
+  withTransaction(db, () => {
     db.prepare(
       `UPDATE ${TABLE[c.recordType]} SET ${c.fieldName} = ?, updated_at = ? WHERE id = ?`,
     ).run(c.newValue, c.changedAt, c.recordId)
@@ -86,11 +107,7 @@ export function applyChange(db: any, c: Change): void {
     )
 
     writeHistory(db, c, oldValue, 'applied')
-    db.exec('COMMIT')
-  } catch (e) {
-    db.exec('ROLLBACK')
-    throw e
-  }
+  })
 }
 
 /**
