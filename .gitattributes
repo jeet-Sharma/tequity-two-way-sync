@@ -1,0 +1,4 @@
+# The exported AI chat history is the record. It must come out of a clone as
+# exactly the bytes the tool wrote: no line-ending conversion, ever.
+ai-chat-history/raw/** -text
+*.jsonl -text
