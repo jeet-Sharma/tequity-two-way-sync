@@ -1,4 +1,4 @@
-import { assertKnownField, type RecordType } from './db.ts'
+import { assertKnownField, type RecordType, type Source } from './db.ts'
 import {
   applyChange, recordSuperseded, touchChangedAt, getValue, getFieldState, wasSentByUs,
   type Change,
@@ -13,6 +13,8 @@ export type Incoming = {
   occurredAt: string
   approximate: boolean       // true for whole-record payloads and sweep rows
   eventId?: string | null
+  source?: Source            // 'salesforce' (a webhook) or 'reconciliation' (a sweep row)
+  note?: string | null       // carried onto the history row
 }
 
 export type Outcome = 'same-value' | 'locked' | 'late-echo' | 'stale' | 'applied'
@@ -27,10 +29,10 @@ function toChange(i: Incoming, note?: string): Change {
     newValue: i.value,
     changedBy: i.changedBy,
     changedAt: i.occurredAt,
-    source: 'salesforce',
+    source: i.source ?? 'salesforce',
     timeIsApproximate: i.approximate,
     causedByEventId: i.eventId ?? null,
-    note: note ?? null,
+    note: note ?? i.note ?? null,
   }
 }
 
