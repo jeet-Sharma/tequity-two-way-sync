@@ -53,7 +53,11 @@ function requireRecord(db: any, t: RecordType, id: number): void {
 export function getValue(db: any, t: RecordType, id: number, field: string): string | null {
   assertKnownField(t, field)
   const row = db.prepare(`SELECT ${field} AS v FROM ${TABLE[t]} WHERE id = ?`).get(id)
-  return row ? (row.v as string | null) : null
+  if (!row || row.v === null || row.v === undefined) return null
+  // customer_id is an INTEGER column, so SQLite hands it back as a number.
+  // Every comparison in this codebase is a string comparison — values, echoes,
+  // last_sent_values — so the declared type has to be true at runtime too.
+  return String(row.v)
 }
 
 export function getFieldState(
