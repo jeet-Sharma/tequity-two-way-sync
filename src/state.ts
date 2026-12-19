@@ -18,7 +18,7 @@ export type FieldState = {
   changed_by: string
   source: Source
   time_is_approximate: 0 | 1
-  last_sent_value: string | null
+  last_sent_values: string        // JSON array, most recent first
 }
 
 const TABLE: Record<RecordType, string> = { customer: 'customers', contact: 'contacts' }
@@ -117,11 +117,33 @@ export function touchChangedAt(
   ).run(at, t, id, field)
 }
 
-/** Only the worker calls this. Nothing on the inbound path may. */
+/**
+ * Only the worker calls this. Nothing on the inbound path may.
+ *
+ * It keeps a short LIST, not one value. One value is not enough: Salesforce can
+ * apply our first write after the user has already saved a second one, so the
+ * first echo arrives stamped later than the newer portal edit it would revert.
+ * By then a single column has moved on to the second value and cannot recognise
+ * the first. Five is far more sends than can be outstanding at once.
+ */
+export const SENT_HISTORY = 5
+
 export function setLastSentValue(
   db: any, t: RecordType, id: number, field: string, v: string | null,
 ): void {
+  const state = getFieldState(db, t, id, field)
+  const list: (string | null)[] = state ? JSON.parse(state.last_sent_values) : []
+  const next = [v, ...list.filter((x) => x !== v)].slice(0, SENT_HISTORY)
   db.prepare(
-    'UPDATE field_state SET last_sent_value = ? WHERE record_type=? AND record_id=? AND field_name=?',
-  ).run(v, t, id, field)
+    'UPDATE field_state SET last_sent_values = ? WHERE record_type=? AND record_id=? AND field_name=?',
+  ).run(JSON.stringify(next), t, id, field)
+}
+
+/** Did we send this exact value recently? Then Salesforce is echoing us. */
+export function wasSentByUs(
+  db: any, t: RecordType, id: number, field: string, v: string | null,
+): boolean {
+  const state = getFieldState(db, t, id, field)
+  if (!state) return false
+  return (JSON.parse(state.last_sent_values) as (string | null)[]).includes(v)
 }

@@ -42,7 +42,7 @@ CREATE TABLE IF NOT EXISTS field_state (
   changed_by          TEXT,
   source              TEXT    NOT NULL,
   time_is_approximate INTEGER NOT NULL DEFAULT 0,
-  last_sent_value     TEXT,
+  last_sent_values    TEXT    NOT NULL DEFAULT '[]',
   PRIMARY KEY (record_type, record_id, field_name)
 );
 

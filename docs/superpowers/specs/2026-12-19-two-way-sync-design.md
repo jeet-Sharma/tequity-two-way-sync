@@ -177,7 +177,8 @@ field_state:  record_type        ('customer' | 'contact')
               changed_by         (email)
               source             ('portal' | 'salesforce' | 'reconciliation')
               time_is_approximate (boolean, default false)
-              last_sent_value    (the value we last got Salesforce to accept)
+              last_sent_values   (the last few values Salesforce accepted
+                                  from us, most recent first)
               PRIMARY KEY (record_type, record_id, field_name)
 ```
 
@@ -189,18 +190,21 @@ Metadata only; the value lives once, in the table above. Every conflict and orde
 
 **`time_is_approximate` exists because a whole-record payload does not tell us when an individual field changed.** It carries one time for the whole record, which is only an *upper bound* on when any one field changed. Writing that time into a field's `changed_at` and then treating it as precise would let a guess beat a fact. So we mark it, and §7 never orders by an approximate time. The next real webhook for that field replaces the approximation with a known time.
 
-**`last_sent_value` is how we recognise a late echo of our own write.** A queue row locks its fields, but the lock dies when the row is deleted — and the echo can arrive after that:
+**`last_sent_values` is how we recognise a late echo of our own write.** A queue row locks its fields, but the lock dies when the row is deleted — and the echo can arrive after that:
 
 ```
 10:00:00  Finance saves city = Noida      row created, city locked
 10:00:05  Worker sends Noida. Success.    row deleted, city UNLOCKED
-                                          last_sent_value = 'Noida'
+                                          last_sent_values = ['Noida']
 10:00:06  Finance saves city = Mumbai     new row, locked
-10:00:07  Worker sends Mumbai. Success.   row deleted, last_sent_value = 'Mumbai'
+10:00:07  Worker sends Mumbai. Success.   row deleted,
+                                          last_sent_values = ['Mumbai','Noida']
 10:00:20  The OLD echo for Noida arrives, stamped with Salesforce's clock
 ```
 
-If Salesforce's clock runs a few seconds ahead of ours, that stale echo carries a time *later* than Mumbai's save and would win. `last_sent_value` catches it without any timer: see §5 step 2.
+If Salesforce applied our Noida write only at 10:00:08 — after the user had already saved Mumbai — that echo carries a time *later* than Mumbai's save and would win on time alone. `last_sent_values` catches it without any timer: see §5 step 3.
+
+**Why a list, and not one value.** An earlier revision kept a single `last_sent_value`, and the trace above is exactly where that fails: by the time the Noida echo lands, the one column has already moved on to `Mumbai` and no longer recognises Noida as ours — so the echo wins on time and the finance user's change is silently reverted. We keep **the last five values sent per field** instead: far more than can ever be outstanding at once, bounded, and still with nothing to expire. This was found by the implementation's own test, not in review.
 
 ### `field_history` — append-only, never updated, never deleted by us
 
@@ -314,7 +318,7 @@ For each field in the payload:
       -> we still owe Salesforce a change for it.
          History row, outcome = 'superseded'. Value unchanged.        done
 
-3. Does the incoming value equal last_sent_value, while our current
+3. Is the incoming value one WE sent recently, while our current
    value is something different?
       -> a late echo of a write we have already replaced.
          History row, outcome = 'superseded'. Value unchanged.        done
@@ -339,7 +343,7 @@ For each field in the payload:
                       changed_by          = the payload's actor, or 'reconciliation'
                       source              = 'salesforce' or 'reconciliation'
                       time_is_approximate = true for a whole-record payload
-                      (last_sent_value is NOT touched here - only the
+                      (last_sent_values is NOT touched here - only the
                        worker sets it, on a confirmed send)
          history row, outcome = 'applied', with caused_by_event_id
 
@@ -382,9 +386,9 @@ With step 2, `city` is locked — Mumbai is still in `fields_pending` — so the
 
 **What locks a field:** a queue row with status `pending` **or** `needs_attention`. A blocked row keeps its lock on purpose. If it unlocked, the next sweep would see Salesforce's value, find nothing pending, and quietly undo the finance user's change — which is precisely the work a human is supposed to be looking at.
 
-**Step 3 catches the echo that arrives after the lock has gone.** Step 2 only protects a field while its queue row exists. Once the send succeeds the row is deleted, and an echo still in flight arrives to an unlocked field carrying *Salesforce's* clock — which, if it runs a few seconds ahead of ours, beats a portal edit made in between (the worked example is in §4 under `last_sent_value`).
+**Step 3 catches the echo that arrives after the lock has gone.** Step 2 only protects a field while its queue row exists. Once the send succeeds the row is deleted, and an echo still in flight arrives to an unlocked field carrying *Salesforce's* clock — which, if it runs a few seconds ahead of ours, beats a portal edit made in between (the worked example is in §4 under `last_sent_values`).
 
-Comparing against `last_sent_value` needs no timer and nothing to expire. But it is not perfect, and the imperfection is worth stating:
+Comparing against `last_sent_values` needs no timer and nothing to expire. But it is not perfect, and the imperfection is worth stating:
 
 > If a sales user genuinely sets a field *back* to the exact value we last sent, we will mistake it for a late echo and record it as superseded instead of applying it.
 
@@ -496,7 +500,7 @@ every tick:
 
   success                -> was this a CREATE? write salesforce_id
                             remove the fields we sent from fields_pending
-                            set last_sent_value on each
+                            set last_sent_values on each
                             delete the row if the list is now empty
 
   "already exists"       -> treat as SUCCESS. Take the salesforce_id from the
@@ -522,7 +526,7 @@ every tick:
 
 The `salesforce_id` carve-out is the only thing that crosses the gate, and it is safe to cross because it is a fact about Salesforce, not a claim about what we have finished sending.
 
-**One transaction per outcome.** Writing `salesforce_id`, setting `last_sent_value`, and changing the queue row happen together or not at all. A crash between them would leave a record that exists in Salesforce but has no id on our side — and then every future update to it, and every contact pointing at it, is stuck.
+**One transaction per outcome.** Writing `salesforce_id`, setting `last_sent_values`, and changing the queue row happen together or not at all. A crash between them would leave a record that exists in Salesforce but has no id on our side — and then every future update to it, and every contact pointing at it, is stuck.
 
 **The worker does not need to check whether Salesforce has overtaken it.** An earlier revision had it drop any field whose `source` had become `'salesforce'`. That check is now unreachable: a field named in a queue row is locked (§5 step 2), so nothing from Salesforce can change it while the row exists. The lock makes the check unnecessary, so it is gone — one less branch, and one less thing to keep in step.
 
@@ -601,7 +605,7 @@ Why:
 2. A locked field cannot be changed by anything arriving from Salesforce (§5 step 2). So while our change is in flight, nothing can overwrite it — not a genuine Salesforce edit, and not a delayed echo of our own earlier write.
 3. A queue row's fields are cleared only when Salesforce has acknowledged the values the worker read **and** no portal edit landed mid-flight (the version check). The row is deleted when its last field clears.
 4. Therefore: **no queue row for a record ⟹ Salesforce holds the latest portal value for every field of that record.**
-5. After the row is deleted the lock is gone, but `last_sent_value` still records what Salesforce accepted. An echo of a write we have since replaced is recognised and discarded (§5 step 3), so a late echo cannot undo point 4 either.
+5. After the row is deleted the lock is gone, but `last_sent_values` still records what Salesforce accepted. An echo of a write we have since replaced is recognised and discarded (§5 step 3), so a late echo cannot undo point 4 either.
 6. Every Salesforce change arrives as a webhook, or — **if that webhook is lost** — is picked up by the sweep within 15 minutes (§10). *This point, and only this point, depends on assumption A-3.*
 7. An unlocked field accepts an incoming change unless it is older than ours, in which case ours is already the value Salesforce holds by point 4.
 8. So once saving stops and the queue empties, every field is unlocked and both sides hold the same value. ∎
@@ -624,7 +628,7 @@ The brief tells us webhooks arrive and a record API exists. Everything else we a
 | Pending work survives our restart | The queue is a table, not memory |
 | We never exceed 100 requests/second | Self-imposed 80/second, retries counted |
 | Portal-side history is complete | Written at save time, independent of Salesforce |
-| A late echo cannot revert a newer portal edit | Field locking plus `last_sent_value` |
+| A late echo cannot revert a newer portal edit | Field locking plus `last_sent_values` |
 | Both sides converge, **provided no webhook is lost** | Points 1–5 and 7 above |
 
 **Depends on an assumption — if it is wrong, this behaviour is not available:**
@@ -991,7 +995,7 @@ The demo exists to prove four things the brief names: a duplicate, an older even
 | Queue granularity | One row per record, no value stored | One row per field, value stored | Tripled the API calls and could send a value a newer edit had replaced |
 | Queue uniqueness | `PRIMARY KEY (record_type, record_id)` | Partial unique index on `status='pending'` | Allowed a second row beside a blocked one — two rows racing to send the same record |
 | Echoes during the send | A queue row locks its fields | Remember every value sent, with a time window | No window length is right in both directions; the lock expires exactly when it should |
-| Echoes after the send | One `last_sent_value` per field | A log of sent values with expiry | One column, nothing to expire. Costs a rare false positive that the sweep repairs |
+| Echoes after the send | The last five values sent, per field | One value only; or a log with expiry | One value is not enough: Salesforce can apply our first write after the user has saved a second, and a single column has moved on by the time that echo lands. A bounded list has nothing to expire. Costs a rare false positive that the sweep repairs |
 | Ordering a whole-record payload | Do not order on it at all | Compare its record-level time to field times | A record-level time is an upper bound, so the comparison is unsound. "Salesforce differs from what we gave it" is a fact we can use instead |
 | A change that loses | History row with `outcome='superseded'` | Discard it silently | The brief counts a dropped earlier value as losing a change |
 | Whole-record timestamps | Stored, but flagged `time_is_approximate` | Treated as the field's own time | A record-level time is an upper bound, not a fact; untagged, a guess outranks a known time later |

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { openDb } from '../src/db.ts'
 import {
   applyChange, recordSuperseded, touchChangedAt, setLastSentValue,
-  getValue, getFieldState,
+  getValue, getFieldState, wasSentByUs,
 } from '../src/state.ts'
 import { makeContact, lastHistory, allHistory, historyCount, getContact } from './helpers.ts'
 
@@ -92,14 +92,27 @@ test('time_is_approximate is stored, and defaults to 0', () => {
   assert.equal(getFieldState(db, 'contact', 1, 'city')!.time_is_approximate, 1)
 })
 
-test('last_sent_value is set only by setLastSentValue', () => {
+test('sent values are set only by setLastSentValue', () => {
   const db = fresh()
   applyChange(db, city('Noida'))
-  assert.equal(getFieldState(db, 'contact', 1, 'city')!.last_sent_value, null)
+  assert.deepEqual(JSON.parse(getFieldState(db, 'contact', 1, 'city')!.last_sent_values), [])
   setLastSentValue(db, 'contact', 1, 'city', 'Noida')
-  assert.equal(getFieldState(db, 'contact', 1, 'city')!.last_sent_value, 'Noida')
+  assert.ok(wasSentByUs(db, 'contact', 1, 'city', 'Noida'))
   applyChange(db, city('Pune', { changedAt: T1008 }))     // a later change
-  assert.equal(getFieldState(db, 'contact', 1, 'city')!.last_sent_value, 'Noida')  // untouched
+  assert.ok(wasSentByUs(db, 'contact', 1, 'city', 'Noida'))   // untouched
+})
+
+test('several sends are remembered, most recent first, capped', () => {
+  const db = fresh()
+  applyChange(db, city('Noida'))
+  for (const v of ['a', 'b', 'c', 'd', 'e', 'f']) setLastSentValue(db, 'contact', 1, 'city', v)
+  const list = JSON.parse(getFieldState(db, 'contact', 1, 'city')!.last_sent_values)
+  assert.deepEqual(list, ['f', 'e', 'd', 'c', 'b'])      // SENT_HISTORY = 5
+  assert.ok(wasSentByUs(db, 'contact', 1, 'city', 'b'))
+  assert.ok(!wasSentByUs(db, 'contact', 1, 'city', 'a')) // fell off the end
+  // One value is not enough: Salesforce can apply our first write after the user
+  // has saved a second one, so that echo arrives stamped later than the newer
+  // portal edit it would revert.
 })
 
 test('history is never updated or deleted', () => {
