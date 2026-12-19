@@ -113,10 +113,10 @@ Users never cross: a sales user talks only to Salesforce, a portal user only to 
 
 Why two and not one:
 
-- **Opposite needs.** The endpoint must answer in milliseconds; the worker must grind steadily at ~78 requests/second for half an hour. A burst of webhooks must not starve the worker.
+- **Opposite needs.** The endpoint must answer in milliseconds; the worker must grind steadily at 72.8 requests/second for half an hour. A burst of webhooks must not starve the worker.
 - **Independent failure.** The worker can be restarting, or deliberately stopped during an incident, while webhooks keep arriving and keep being stored.
 - **A boundary we can name.** Two tables with defined columns, not a hand-wave.
-- **No new dependency.** The brief requires Node.js alone, ruling out a message broker. At ~78 requests/second the queue is a few hundred small row operations a second, which is ordinary work for Postgres — though we have not measured it on this schema, and §12 lists that as a thing to measure before go-live.
+- **No new dependency.** The brief requires Node.js alone, ruling out a message broker. At 72.8 requests/second the queue is a few hundred small row operations a second, which is ordinary work for Postgres — though we have not measured it on this schema, and §12 lists that as a thing to measure before go-live.
 
 For the demo, both are started by one command and remain separate modules with no direct calls between them.
 
@@ -183,6 +183,8 @@ field_state:  record_type        ('customer' | 'contact')
 
 Metadata only; the value lives once, in the table above. Every conflict and ordering decision is a single-row lookup here.
 
+**What `changed_at` means, exactly.** It is **the time of the latest event that confirmed this value** — an ordering clock, not a statement about who did something when. An echo of our own write advances it (§5 step 1) even though nobody acted at that moment. That is deliberate: its only job is to decide which of two competing events is newer. **Authorship lives in `field_history`**, which records real actors and real times and is never rewritten. If you want to know who set the city, read the history; if you want to know whether an arriving event is stale, read `changed_at`.
+
 `source` is load-bearing, not decoration: it decides the equal-timestamp tie-break (§7) and tells the worker when its queued change has already been overtaken (§6).
 
 **`time_is_approximate` exists because a whole-record payload does not tell us when an individual field changed.** It carries one time for the whole record, which is only an *upper bound* on when any one field changed. Writing that time into a field's `changed_at` and then treating it as precise would let a guess beat a fact. So we mark it, and §7 never orders by an approximate time. The next real webhook for that field replaces the approximation with a known time.
@@ -225,7 +227,7 @@ Echoes write no history row at all — only genuinely different values do. Other
 
 `caused_by_event_id` links a history row back to the raw webhook in `inbound_events`, so a disputed change can be shown against the exact message we received.
 
-Volume: at a realistic 2 saves/second average across ~2.5 fields, roughly **160 million rows/year**. We have not measured how this table behaves at that size, so we are not claiming a year count. Partitioning by month is the known next step, listed in §12, and the trigger for doing it is a measured slowdown in insert latency rather than a guess.
+Volume, derived from A-1 rather than guessed: A-1 gives a 5/second peak and a 1/second quiet hour on each side, so about **2 saves/second each as a working average**, at ~2.5 fields a save. That is ~5 rows/second from the portal and ~5 from genuine Salesforce edits — **roughly 315 million rows, about 95 GB, a year**. Echoes of our own writes add nothing, because the identical-value rule writes no history row (§5 step 1). We have not measured how this table behaves at that size, so we are not claiming a year count. Partitioning by month is the known next step, listed in §12, and the trigger for doing it is a measured slowdown in insert latency rather than a guess.
 
 ### `inbound_events` — raw webhooks exactly as received
 
@@ -411,6 +413,31 @@ The approximate time is still recorded, so history has something, but it never d
 
 **Note how the portal is never permanently locked out.** An earlier revision said a whole-record message may never overwrite a portal-sourced field, which would have barred Salesforce from *ever* updating a field the portal once touched. The question is not who touched it last; it is **whether our change has landed yet**. Once the queue row clears, Salesforce competes for that field on equal terms.
 
+### A webhook naming a record we have never seen
+
+The obvious reading — *unknown `recordId`, so create a new record* — has a race in it. Our own create is the one case where Salesforce knows about a record before we have stored its id:
+
+```
+10:00:00  Worker sends CREATE Ramesh, reference = our id 4417
+10:00:02  Salesforce creates it, id SF-991, and posts a webhook
+10:00:03  The webhook arrives. We look up SF-991: unknown.
+          Create blindly -> a SECOND Ramesh in our database
+10:00:04  The create response finally arrives, and writes SF-991 onto id 4417
+```
+
+So the lookup is two steps, not one:
+
+```
+1. Match on salesforce_id.                      Found -> use it.
+2. Not found? Match on OUR unique reference (A-6), which we sent
+   on the create and which Salesforce echoes back.
+      Found -> this is our own record. Write salesforce_id onto it
+               and carry on. No new record.
+3. Still not found -> genuinely new in Salesforce. Create it.
+```
+
+Step 2 is free: it is the same reference A-6 already requires us to send for safe create retries (§6). If A-6 turns out to be false, step 2 disappears and this race becomes real — which is one more reason it is question #2.
+
 ### Translating the contact's customer
 
 A contact webhook names its customer by Salesforce's id. We look that id up in `customers.salesforce_id` and store our own id.
@@ -440,8 +467,13 @@ Step 3 loses nothing: history was written in step 2 and is independent of what w
 
 ```
 every tick:
-  claim pending rows whose next_attempt_at has passed
-    (at most one call in flight per record; different records run in parallel)
+  claim pending rows whose next_attempt_at has passed:
+      SELECT ... WHERE status = 'pending' AND next_attempt_at <= now()
+      ORDER BY queued_at LIMIT n
+      FOR UPDATE SKIP LOCKED
+    SKIP LOCKED is what lets several workers run at once without two of
+    them ever claiming the same record. One call in flight per record;
+    different records run in parallel.
   note the row's VERSION at claim time
 
   read the CURRENT value of every field in fields_pending
@@ -452,28 +484,34 @@ every tick:
   otherwise                         ->  UPDATE, all remaining fields in ONE call
      (a relationship field is sent as the target's salesforce_id, never ours)
 
-  EVERY response path re-reads the version first:
+  ONE GATE, BEFORE ANY RESPONSE IS LOOKED AT:
+      re-read the row's version.
+      changed? a portal edit landed mid-flight. Clear nothing, leave the
+               row pending, ignore the response whatever it said, retry.
+      The one thing we still write is salesforce_id, if the call created
+      the record -- that fact is true regardless of the version, and
+      losing it would strand the record forever.
 
-  success                -> version same?  remove the fields we sent,
-                                           set last_sent_value on each,
-                                           delete the row if empty
-                            version moved? remove nothing, stay pending, send again
+  Past the gate the version is known unchanged, so no path repeats the check:
+
+  success                -> was this a CREATE? write salesforce_id
+                            remove the fields we sent from fields_pending
+                            set last_sent_value on each
+                            delete the row if the list is now empty
 
   "already exists"       -> treat as SUCCESS. Take the salesforce_id from the
-                            response (or read it back by our reference), then
-                            follow the success path above, version check included
+                            response (or read it back by our reference),
+                            then follow the success path above
 
   TEMPORARY error        -> attempts++, next_attempt_at = now + backoff,
-                            stay pending. Version is irrelevant: nothing cleared
+                            stay pending
   timeout / no response  -> treat as TEMPORARY. We do not know whether it landed,
                             and A-6 makes repeating it safe
 
-  PERMANENT error        -> version same?  status 'needs_attention' + the reason
-                            version moved? back to 'pending'. A newer edit arrived
-                                           and may well have fixed what was refused
+  PERMANENT error        -> status 'needs_attention' + the reason
 ```
 
-**Why the version is re-read on every path, not just on success.** The row can be touched by a portal save at any moment, including while a call is in the air. Miss the check on one path and that path corrupts the queue in its own way:
+**Why one gate instead of a check inside each branch.** The row can be touched by a portal save at any moment, including while a call is in the air. An earlier revision put the check inside all four response paths — four chances to forget it, and four places to keep in step. One gate is one chance. What each path would get wrong without it:
 
 | Path | What goes wrong without the check |
 |---|---|
@@ -481,6 +519,8 @@ every tick:
 | "Already exists" | Same, with the extra damage that the record never gets its `salesforce_id` if we also mis-handle it as a failure |
 | Permanent error | A record is parked for a human over a value the user has **already corrected** |
 | Temporary / timeout | Nothing — the row is untouched, so there is nothing to get wrong |
+
+The `salesforce_id` carve-out is the only thing that crosses the gate, and it is safe to cross because it is a fact about Salesforce, not a claim about what we have finished sending.
 
 **One transaction per outcome.** Writing `salesforce_id`, setting `last_sent_value`, and changing the queue row happen together or not at all. A crash between them would leave a record that exists in Salesforce but has no id on our side — and then every future update to it, and every contact pointing at it, is stuck.
 
@@ -616,7 +656,7 @@ The exposed window is the gap between a Salesforce edit and its webhook reaching
 
 Both sides end at Noida — they agree — but Delhi was newer and lost. The history keeps both values with both actors, so nothing is unrecoverable.
 
-Closing this completely would need Salesforce to support *"apply only if the record has not changed since X"*, which the brief does not offer. Two things narrow it: the worker drops fields already overtaken (§6), and the sweep repairs disagreements within 15 minutes.
+Closing this completely would need Salesforce to support *"apply only if the record has not changed since X"*, which the brief does not offer. One thing narrows it: the sweep repairs the disagreement on its next pass. (An earlier revision also claimed the worker drops fields Salesforce has overtaken — that check was removed in §6 once queue rows began locking their fields, and the claim went with it.)
 
 ### The cases the guarantee does not cover
 
@@ -626,6 +666,7 @@ Stated here so they are found by us rather than by the client.
 |---|---|---|
 | **A field blocked in `needs_attention`** | The field stays locked and the two sides stay different until a person resolves it. | Deliberate. Unlocking it would let the next sweep quietly undo the finance user's change — the exact work the human is there to review. §11 watches the count. |
 | **A Salesforce edit inside the in-flight window** | It is recorded in history as `superseded`, but our value wins in both systems even though theirs was newer. | Salesforce has no conflict rule and we cannot give it one. Nothing is unrecoverable; the value and its author are on record. |
+| **Two Salesforce edits stamped in the same second, arriving out of order** | The first to arrive is applied and kept; Salesforce holds the later one. The two sides disagree until the next sweep. | The tie-break must pick someone, and picking the newer one needs a precision Salesforce did not give us. It self-heals: our value is unlocked, Salesforce's differs, so §5 step 4 applies theirs on the next sweep — within 15 minutes. |
 | **A sales user sets a field back to the exact value we last sent** | Mistaken for a late echo, recorded as `superseded`, not applied. | The sweep repairs it within 15 minutes. We chose the recoverable error over the permanent one (§5 step 3). |
 | **A Salesforce re-type that changes nothing** | Not recorded in history at all. | Indistinguishable from our own echo; recording them all would double the history table (§5 step 1). |
 | **History of Salesforce edits during an outage** | Current values are recovered; intermediate values are not (§10). | A-3b. The cure is a replay stream, which is question #1. |
@@ -644,7 +685,7 @@ Stated here so they are found by us rather than by the client.
 
 Behind it sits a second line of defence: even if the same change arrived under a different `event_id`, the identical-value rule (§5 step 1) makes it a no-op.
 
-This is also why over-fetching in the sweep is free — we re-request a window we have mostly seen and let the duplicate rule discard the overlap.
+This is also why the sweep can safely re-request a window it has mostly seen. Note that it is **not** the duplicate rule doing the work there: sweep rows never enter `inbound_events` (§10), so they have no `event_id` and the primary key never sees them. What discards the overlap is the identical-value rule, §5 step 1. Cheap in API calls; not free in database work — see §10.
 
 ### Older after newer
 
@@ -714,18 +755,22 @@ Every 15 minutes we ask Salesforce for **everything changed in the last 24 hours
 That is the entire recovery design. Three things fall out of it:
 
 - **There is no outage mode.** A 24-hour window already spans a 6-hour outage, so the next routine sweep repairs it — within 15 minutes, with no special code, no trigger and no detection logic.
-- **There is no watermark**, and therefore no "the marker skipped past an unfilled gap" bug. Over-fetching is free because §8 discards the overlap.
+- **There is no watermark**, and therefore no "the marker skipped past an unfilled gap" bug. Re-reading a window we have mostly seen is cheap **in API calls** — the identical-value rule (§5 step 1) turns each repeat into a no-op. It is not free in database work, which is costed below.
 - **It repairs small gaps too** — a thirty-second hiccup, a single dropped webhook — which nobody would otherwise notice.
 
 Cost, at A-1's rate and A-3c's page size:
 
 ```
-24 hours of Salesforce changes:  5/sec x 86,400       = 432,000 records
+24 hours of Salesforce changes:  5/sec x 86,400         = 432,000 records
                                  432,000 ÷ 200 per call =   2,160 calls
-spread across 15 minutes:        2,160 ÷ 900 sec        =     2.4 requests/sec
+run over 5 minutes:              2,160 ÷ 300 sec        =     7.2 requests/sec
 ```
 
-**2.4 requests/second — about 3% of our cap**, to delete a table, a bug class, a metric and a whole recovery mode. At much higher edit rates the sweep gets expensive and we would shorten the window; at A-1's rate it is cheap.
+**7.2 requests/second — about 9% of our cap**, to delete a table, a bug class, a metric and a whole recovery mode.
+
+**Why 5 minutes and not the full 15.** An earlier revision spread the same 2,160 calls across the whole 900-second interval, which looked cheaper (2.4/sec) but left **zero slack**: one sweep would still be running when the next fell due, forever. Finishing in 5 minutes leaves 10 minutes idle, so a slow sweep has room to overrun without sweeps stacking up. It also makes the recovery timing below honest, which the 15-minute version was not.
+
+**The part that is not free.** Every sweep row is checked field by field against `field_state` (§5). At ~4 fields a record that is 432,000 x 4 ÷ 300 = **about 5,800 single-row lookups a second**, for five minutes out of every fifteen. They are primary-key reads on a table we keep hot anyway, but we have not measured them, and they are the first thing to profile if the sweep starts overrunning. At much higher edit rates the sweep gets expensive on both axes and we would shorten the window.
 
 ### The limitation we must state plainly
 
@@ -764,18 +809,33 @@ field_history (portal saves, written as they happen)
    5 saves/sec x ~2.5 fields x 21,600 sec = 270,000 rows
    270,000 rows x ~300 bytes                            =  ~81 MB
 
-inbound_events
-   Salesforce is unreachable, so no webhooks arrive     =    0 MB
+inbound_events + field_history (recovery)
+   These two depend on WHICH outage it is. An earlier revision costed
+   only the first case and wrote 0 MB, which is wrong for the second.
 
-field_history (rows written during recovery)
-   at most 108,000 recovered field changes x ~300 bytes =  ~32 MB
-                                                           -------
-   Total extra disk for a 6-hour outage                  ~135 MB
+   (a) BOTH sides unreachable. No webhooks arrive, so inbound_events
+       grows by 0 MB, and the sweep replays the gap afterwards:
+          108,000 records x ~2.5 fields x ~300 bytes  =  ~81 MB
+
+   (b) ONLY the Salesforce API is unreachable, our webhook endpoint is
+       still up. Webhooks keep arriving and are stored as normal:
+          5/sec x 21,600 x ~1 KB raw body             = ~108 MB
+       and no recovery is owed, because nothing was missed:  0 MB
+
+   Total, case (a) both sides down:  22 + 81 +   0 + 81  =  ~184 MB
+   Total, case (b) API only down:    22 + 81 + 108 +  0  =  ~211 MB
 ```
 
-**Under 200 MB.** Nothing here needs a capacity plan; the queue is bounded by the number of *records* touched, not the number of saves, because collapsing merges repeats.
+**Under 250 MB either way.** Nothing here needs a capacity plan; the queue is bounded by the number of *records* touched, not the number of saves, because collapsing merges repeats.
 
-Steady state is the number worth watching instead: `field_history` grows by roughly **160 million rows, about 48 GB, per year**. That is the table §12 says we would partition once it gets large.
+**Steady state is the number worth watching, and `inbound_events` needs a retention rule the queue does not.** The queue deletes rows on success; `inbound_events` never does, so left alone it grows forever:
+
+```
+field_history    ~10 rows/sec  ->  ~315 million rows,  ~95 GB/year  (see §4)
+inbound_events    ~5 rows/sec  ->  ~158 million rows, ~158 GB/year
+```
+
+`inbound_events` is the larger of the two and the less valuable: its only job is replaying our own rules after a bug we have just found, which is a days-old need, not a years-old one. **So we keep 30 days and drop the rest** — about 13 million rows, ~13 GB, held flat by a nightly delete. `field_history` is the one we keep forever, and partitioning it by month is in §12.
 
 **One thing we deliberately do not store: the sweep's results.** A 24-hour sweep returns ~432,000 records every 15 minutes. Writing each into `inbound_events` as a raw body would cost hundreds of megabytes per sweep for data we would never replay. Sweep rows are processed in batches and discarded; only genuine changes reach `field_history`. `inbound_events` is for webhooks, which have an `event_id` worth de-duplicating and a body worth replaying.
 
@@ -786,15 +846,16 @@ Steady state is the number worth watching instead: `field_history` grows by roug
 6 hours x 60 x 60 = 21,600 seconds
 ```
 
-**Step 2 — how much outbound work piles up?** Only portal saves are owed to Salesforce, and one save is one API call because the queue holds one row per record.
+**Step 2 — how much outbound work piles up?** Only portal saves are owed to Salesforce, and one save costs **at most** one API call, because the queue holds one row per record. It is an upper bound, not an equality: two saves to the same record during the outage merge into a single row and a single call, so the real figure can only be lower.
 ```
-5 saves/second x 21,600 seconds = 108,000 calls
+5 saves/second x 21,600 seconds = 108,000 calls at most
 ```
 
-**Step 3 — how much send capacity do we have?** The cap is 100/second including retries. We run at 80/second, and the sweep takes 2.4 of those.
+**Step 3 — how much send capacity do we have?** The cap is 100/second including retries. We run at 80/second, and the sweep takes 7.2 of those while it is running.
 ```
-80 - 2.4 = 77.6 calls/second available for writes
+80 - 7.2 = 72.8 calls/second available for writes
 ```
+This is the pessimistic figure: the sweep is only active for 5 minutes in 15, so for two-thirds of the time writes have the full 80. We size on the worse number.
 
 **Step 4 — retries are load, not headroom.** Right after an outage Salesforce is often still unhealthy, which is exactly when error rates are highest. A failed call consumes budget and must be repeated.
 
@@ -802,43 +863,43 @@ Steady state is the number worth watching instead: `field_history` grows by roug
 
 **Step 6 — the division, at three error rates.**
 ```
-no failures:    108,000 ÷ (77.6 x 1.00 - 5)  = 108,000 ÷ 72.6 = 1,488 s = 25 minutes
-10% failures:   108,000 ÷ (77.6 x 0.90 - 5)  = 108,000 ÷ 64.8 = 1,667 s = 28 minutes
-25% failures:   108,000 ÷ (77.6 x 0.75 - 5)  = 108,000 ÷ 53.2 = 2,030 s = 34 minutes
+no failures:    108,000 ÷ (72.8 x 1.00 - 5)  = 108,000 ÷ 67.8 = 1,593 s = 27 minutes
+10% failures:   108,000 ÷ (72.8 x 0.90 - 5)  = 108,000 ÷ 60.5 = 1,785 s = 30 minutes
+25% failures:   108,000 ÷ (72.8 x 0.75 - 5)  = 108,000 ÷ 49.6 = 2,177 s = 36 minutes
 ```
 
-**Catch-up after a 6-hour outage: 25 minutes in the clean case, 28–34 minutes realistically.**
+**Catch-up after a 6-hour outage: 27 minutes in the clean case, 30–36 minutes realistically.**
 
 The 10% and 25% figures are illustrative, not measured — we would watch the real rate and re-derive. Showing the sensitivity is more honest than one tidy number.
 
-Inbound recovery finishes inside the first minute and runs alongside, since it is the routine sweep.
+**Inbound recovery takes about 5 minutes, not "the first minute".** An earlier revision claimed the latter, which its own arithmetic contradicted: 2,160 calls at the old 2.4/second is 900 seconds, a full 15 minutes. At 7.2/second it is 300 seconds. It runs alongside the outbound drain — the 72.8 figure above already has it subtracted — so it does not add to the 27 minutes.
 
 ### When the 30-second promise does not hold
 
-The brief asks for 30 seconds *"while both systems are up"*. That is the normal case and we meet it comfortably — at 5 saves/second against 77.6/second of capacity we use about 6% of the budget, so a typical sync is a second or two.
+The brief asks for 30 seconds *"while both systems are up"*. That is the normal case and we meet it comfortably — at 5 saves/second against 72.8/second of capacity we use about 7% of the budget, so a typical sync is a second or two.
 
 But "both systems are up" is doing real work in that sentence, and there are four cases where 30 seconds is not achievable. They are listed here rather than left to be discovered:
 
 | Case | Actual delay | Why |
 |---|---|---|
 | **A webhook is lost** (not an outage — a dropped request, a brief hiccup) | **up to 15 minutes** | Nothing tells us it is missing. The sweep is what finds it, and the sweep runs every 15 minutes. |
-| **Catching up after a 6-hour outage** | **25–34 minutes** | The backlog is rate-limited by design. The brief treats this as a separate target, and so do we. |
+| **Catching up after a 6-hour outage** | **27–36 minutes** | The backlog is rate-limited by design. The brief treats this as a separate target, and so do we. |
 | **A field blocked in `needs_attention`** | **until a person acts** | Salesforce refused the change. No amount of waiting fixes it. |
 | **A record waiting for its customer's create** | **one extra tick** | A contact cannot be sent before its customer has a Salesforce id. Seconds, not minutes, but not zero. |
 
-The first one is the one worth saying out loud on the call, because it is easy to miss: **the sweep interval sets our worst-case sync time whenever a webhook goes missing.** Running it every 15 minutes is a choice, not a constant. Running it every 2 minutes would cut that delay by a factor of seven and cost proportionally more reads (§10's 2.4 requests/second becomes about 18). We picked 15 minutes because lost webhooks should be rare; if they turn out not to be, the dial is right there.
+The first one is the one worth saying out loud on the call, because it is easy to miss: **the sweep interval sets our worst-case sync time whenever a webhook goes missing.** Running it every 15 minutes is a choice, not a constant. Running it every 2 minutes would cut that delay by a factor of seven and cost proportionally more reads: the same 2,160 calls would have to finish inside a 2-minute interval, so 7.2 requests/second becomes about 18, and the field lookups behind them rise in step. We picked 15 minutes because lost webhooks should be rare; if they turn out not to be, the dial is right there.
 
 ### The maximum sustainable save rate
 
 The queue drains only while send capacity exceeds arrivals:
 
 ```
-no failures:   77.6 x 1.00  =  77.6 saves/second
-10% failures:  77.6 x 0.90  =  69.8 saves/second
-25% failures:  77.6 x 0.75  =  58.2 saves/second
+no failures:   72.8 x 1.00  =  72.8 saves/second
+10% failures:  72.8 x 0.90  =  65.5 saves/second
+25% failures:  72.8 x 0.75  =  54.6 saves/second
 ```
 
-**The practical ceiling is about 70 portal saves/second, not 80** — the difference is retries, which the brief tells us count against the cap. Above that the queue grows without limit, whatever we do, and the answer is batched updates or a higher limit from Salesforce.
+**The practical ceiling is about 65 portal saves/second, not 80** — the difference is retries, which the brief tells us count against the cap. Above that the queue grows without limit, whatever we do, and the answer is batched updates or a higher limit from Salesforce.
 
 **One number we cannot give.** How fast Postgres can *apply* 108,000 recovered records through the §5 path. We have not measured it, and it is the one part of recovery that is not bounded by the API cap. It belongs on the list of things to measure before go-live.
 

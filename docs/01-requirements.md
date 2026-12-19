@@ -177,15 +177,15 @@ happen — recovery rests entirely on A-3.**
 
 | # | Observation | Why it matters |
 |---|---|---|
-| 1 | **Email lists 3 deliverables; the brief lists 4.** The email asks for design doc, AI chat history, git repo. The brief adds a "10-minute walkthrough". | The brief's own wording ("We will stop you at 10 minutes and ask questions") reads as a live presentation on the call. Treated as live — see A-10. |
+| 1 | **Email lists 3 deliverables; the brief lists 4.** The email asks for design doc, AI chat history, git repo. The brief adds a "10-minute walkthrough". | The brief's own wording ("We will stop you at 10 minutes and ask questions") reads as a live presentation on the call. Treated as live — see A-12. |
 | 2 | **"The current value of a field is the one we can justify"** is deliberately vague. | There is no single correct conflict rule. We must pick one, name the field it keys on, and defend it. |
 | 3 | **30-second target vs 100 req/sec cap vs 5M records.** | These three numbers only hold together at a modest edit rate. The arithmetic must be shown, not asserted. |
 | 4 | **No peak edit rate is given**, yet the outage arithmetic depends entirely on it. | We must state the assumption and use it consistently — see A-1. |
 | 5 | **The portal edit sample has no timestamp**, but ordering requires one. | We must decide where the time comes from and write it down — see A-5. |
 | 6 | **Loop prevention vs. legitimate echo.** Suppressing "our own" update is required, but over-suppressing would drop a real Salesforce edit that happened to follow ours closely. | The loop rule must be precise about what it suppresses and for how long. |
-| 7 | **Initial backfill is never mentioned**, but 5M records have to arrive somehow. | Possibly out of scope, but worth asking — see Q-12. |
-| 8 | **"Owner" exists on both objects** with no definition. | Could be a plain string or a cross-system user reference — see Q-11. |
-| 9 | **Webhook authenticity is implied, never specified.** The brief says "check it... before anything is stored" but not how. | Treated as an assumption — see A-8. |
+| 7 | **Initial backfill is never mentioned**, but 5M records have to arrive somehow. | Possibly out of scope, but worth asking — costed in the design document §12. |
+| 8 | **"Owner" exists on both objects** with no definition. | Could be a plain string or a cross-system user reference — see A-8 and question 4. |
+| 9 | **Webhook authenticity is implied, never specified.** The brief says "check it... before anything is stored" but not how. | Treated as an assumption — see A-7. |
 | 10 | **No git repo existed at project start.** | The brief grades the commit trail and forbids squashing. Commits must start now and track the thinking, not be added at the end. |
 
 ---
