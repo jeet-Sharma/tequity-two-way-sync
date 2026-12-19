@@ -100,7 +100,7 @@ Any code written uses a **fake Salesforce** we write ourselves.
 
 | ID | Requirement | Value |
 |---|---|---|
-| NFR-1 | Sync latency while both systems are up | ≤ 30 seconds, worst case. Normal should be well under. |
+| NFR-1 | Sync latency while both systems are up | ≤ 30 seconds, worst case. Normal should be well under. **The design meets this for the normal path and names four cases where it cannot — see the design document §10, "When the 30-second promise does not hold". The important one: a lost webhook is only noticed by the reconciliation sweep, so its worst case is the sweep interval, currently 15 minutes.** |
 | NFR-2 | Outbound request cap to Salesforce | ≤ 100 requests/second, **including retries** |
 | NFR-3 | Inbound webhook volume | Not capped by NFR-2 |
 | NFR-4 | Production data volume | 5,000,000 records (customers + contacts combined) |
@@ -161,6 +161,17 @@ The five the brief itself flags as silent are all answered there:
 The three assumptions to lead with are **A-3, A-6 and A-7** — all three describe
 Salesforce APIs the brief never confirmed, and each one failing changes a
 different part of the design.
+
+The design document also carries a table splitting **behaviour we can guarantee
+from what the brief confirms** (duplicates, ordering, no loops, restart
+durability, the rate cap, portal history) from **behaviour that depends on an
+unconfirmed Salesforce capability** (recovering lost webhooks, converging after
+an outage, safe create retries, rejecting forged webhooks). See §7, "Guaranteed,
+versus dependent on an unconfirmed Salesforce capability".
+
+The sharpest version of that split: **if no webhook is ever lost, the design needs
+no unconfirmed API at all. The moment one is lost — which the brief says will
+happen — recovery rests entirely on A-3.**
 
 ## 9. Gaps and tensions found in the brief
 

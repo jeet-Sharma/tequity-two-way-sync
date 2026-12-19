@@ -2,7 +2,7 @@
 
 Author: Tequity Round 1 exercise
 Date: 2026-12-19
-Status: for review (revision 3 — architecture approved; correctness fixes applied)
+Status: for review (revision 4 — architecture unchanged; correctness and honesty fixes)
 
 This document holds the **single** list of assumptions for this project.
 `docs/01-requirements.md` is the companion requirements document and points here.
@@ -116,7 +116,7 @@ Why two and not one:
 - **Opposite needs.** The endpoint must answer in milliseconds; the worker must grind steadily at ~78 requests/second for half an hour. A burst of webhooks must not starve the worker.
 - **Independent failure.** The worker can be restarting, or deliberately stopped during an incident, while webhooks keep arriving and keep being stored.
 - **A boundary we can name.** Two tables with defined columns, not a hand-wave.
-- **No new dependency.** The brief requires Node.js alone, ruling out a message broker. At ~78 requests/second, Postgres as a queue is not remotely stretched.
+- **No new dependency.** The brief requires Node.js alone, ruling out a message broker. At ~78 requests/second the queue is a few hundred small row operations a second, which is ordinary work for Postgres — though we have not measured it on this schema, and §12 lists that as a thing to measure before go-live.
 
 For the demo, both are started by one command and remain separate modules with no direct calls between them.
 
@@ -143,17 +143,23 @@ Steps 1 and 2 are roughly half the value of this project and need no infrastruct
 
 ## 4. The data we store
 
-Five tables.
+Six tables: two holding current values, one holding per-field metadata, one holding history, and two carrying work between the services.
 
 ### `customers` and `contacts` — current values
 
 ```
-customers:  id (ours), salesforce_id (nullable, indexed), name, status, owner_email,
-            created_at, updated_at
+customers:  id (ours) PRIMARY KEY
+            salesforce_id   nullable, UNIQUE
+            name, status, owner_email, created_at, updated_at
 
-contacts:   id (ours), salesforce_id (nullable, indexed), full_name, phone, email,
-            city, owner_email, customer_id (ours), created_at, updated_at
+contacts:   id (ours) PRIMARY KEY
+            salesforce_id   nullable, UNIQUE
+            full_name, phone, email, city, owner_email,
+            customer_id (ours) REFERENCES customers(id),
+            created_at, updated_at
 ```
+
+**`salesforce_id` is `UNIQUE`, not merely indexed.** Two of our rows pointing at one Salesforce record is silent corruption: webhooks for it would land on whichever row a lookup happened to return, and the two would drift apart with nothing to detect it. The database should refuse that outright. It is also our last line of defence if A-6 turns out false and a retried create does produce a duplicate — we would get a loud constraint error instead of quiet divergence.
 
 Nine synced fields in total: three on a customer, six on a contact.
 
@@ -171,6 +177,7 @@ field_state:  record_type        ('customer' | 'contact')
               changed_by         (email)
               source             ('portal' | 'salesforce' | 'reconciliation')
               time_is_approximate (boolean, default false)
+              last_sent_value    (the value we last got Salesforce to accept)
               PRIMARY KEY (record_type, record_id, field_name)
 ```
 
@@ -178,7 +185,20 @@ Metadata only; the value lives once, in the table above. Every conflict and orde
 
 `source` is load-bearing, not decoration: it decides the equal-timestamp tie-break (§7) and tells the worker when its queued change has already been overtaken (§6).
 
-**`time_is_approximate` exists because a whole-record payload does not tell us when an individual field changed.** It carries one time for the whole record, which is only an *upper bound* on when any one field changed. Writing that time into a field's `changed_at` and then treating it as precise would let a guess beat a fact. So we mark it, and §7's comparison breaks ties in favour of the precise value. The next real webhook for that field replaces the approximation with a known time.
+**`time_is_approximate` exists because a whole-record payload does not tell us when an individual field changed.** It carries one time for the whole record, which is only an *upper bound* on when any one field changed. Writing that time into a field's `changed_at` and then treating it as precise would let a guess beat a fact. So we mark it, and §7 never orders by an approximate time. The next real webhook for that field replaces the approximation with a known time.
+
+**`last_sent_value` is how we recognise a late echo of our own write.** A queue row locks its fields, but the lock dies when the row is deleted — and the echo can arrive after that:
+
+```
+10:00:00  Finance saves city = Noida      row created, city locked
+10:00:05  Worker sends Noida. Success.    row deleted, city UNLOCKED
+                                          last_sent_value = 'Noida'
+10:00:06  Finance saves city = Mumbai     new row, locked
+10:00:07  Worker sends Mumbai. Success.   row deleted, last_sent_value = 'Mumbai'
+10:00:20  The OLD echo for Noida arrives, stamped with Salesforce's clock
+```
+
+If Salesforce's clock runs a few seconds ahead of ours, that stale echo carries a time *later* than Mumbai's save and would win. `last_sent_value` catches it without any timer: see §5 step 2.
 
 ### `field_history` — append-only, never updated, never deleted by us
 
@@ -205,7 +225,7 @@ Echoes write no history row at all — only genuinely different values do. Other
 
 `caused_by_event_id` links a history row back to the raw webhook in `inbound_events`, so a disputed change can be shown against the exact message we received.
 
-Volume: at a realistic 2 saves/second average across ~2.5 fields, roughly **160 million rows/year**. Postgres handles this unpartitioned for several years. Partitioning by month is the obvious next step and is listed in §12 as work we would do when the table gets large — not on day one.
+Volume: at a realistic 2 saves/second average across ~2.5 fields, roughly **160 million rows/year**. We have not measured how this table behaves at that size, so we are not claiming a year count. Partitioning by month is the known next step, listed in §12, and the trigger for doing it is a measured slowdown in insert latency rather than a guess.
 
 ### `inbound_events` — raw webhooks exactly as received
 
@@ -284,31 +304,47 @@ For each field in the payload:
 
 ```
 1. SAME VALUE as ours?
-      -> almost always our own echo. Write no history row.
-         Advance changed_at if the incoming time is newer.
-         Leave changed_by and source alone.                          done
+      -> our own echo, or a re-type we cannot tell apart from one.
+         No history row. Leave changed_by and source alone.
+         Advance changed_at if the incoming time is newer AND precise. done
 
 2. Is this field LOCKED by a queue row?
-      -> write a history row, outcome = 'superseded'.
-         Do not change the current value.                            done
+      -> we still owe Salesforce a change for it.
+         History row, outcome = 'superseded'. Value unchanged.        done
 
-3. Is the incoming change OLDER than this field's changed_at?
-      (equal -> see the tie-break in section 7)
-      -> it lost. Write a history row, outcome = 'superseded'.
-         Do not change the current value.                            done
+3. Does the incoming value equal last_sent_value, while our current
+   value is something different?
+      -> a late echo of a write we have already replaced.
+         History row, outcome = 'superseded'. Value unchanged.        done
 
-4. Otherwise APPLY:
+4. ORDERING - and this depends on what kind of payload it is:
+
+   PRECISE payload (a webhook naming its changed fields):
+      our stored time is approximate  -> a known time beats a guess. APPLY
+      incoming older than ours        -> superseded. Value unchanged. done
+      exactly equal                   -> tie-break, section 7
+      incoming newer                  -> APPLY
+
+   WHOLE-RECORD payload (full webhook, or a row from the sweep):
+      do not compare times at all.
+      We reached here, so the field is unlocked, which means our last
+      value did reach Salesforce. Salesforce now shows something
+      different. So Salesforce changed it after our write.  -> APPLY
+
+5. APPLY:
          write the new value
          field_state: changed_at          = the incoming time
                       changed_by          = the payload's actor, or 'reconciliation'
                       source              = 'salesforce' or 'reconciliation'
                       time_is_approximate = true for a whole-record payload
+                      (last_sent_value is NOT touched here - only the
+                       worker sets it, on a confirmed send)
          history row, outcome = 'applied', with caused_by_event_id
 
-5. NEVER queue anything outbound.          <- the loop rule, section 9
+6. NEVER queue anything outbound.          <- the loop rule, section 9
 ```
 
-Four things in that are each fixing a specific failure. In order:
+Each step is fixing a specific failure. In order:
 
 **Step 1 must still move the clock.** An earlier revision skipped identical values *entirely*, clock included. That froze the field's position and let a genuinely older event win afterwards, leaving the two systems disagreed with nothing to repair it:
 
@@ -320,6 +356,14 @@ Four things in that are each fixing a specific failure. In order:
 ```
 
 Advancing the clock while leaving `changed_by` and `source` alone keeps the audit trail honest *and* closes the hole.
+
+**And a limitation we must own.** Step 1 writes no history row. Nearly every identical-value event *is* our own echo — but not quite all of them. If a sales user opens a record, re-types `Noida` over `Noida` and saves, that is a genuine edit and we do not record it.
+
+We cannot tell the two apart from the message alone: same field, same value, same shape. The alternative is to record every identical-value event, which would roughly **double the history table** (one echo per portal save, forever) to capture something that is almost always noise.
+
+So we do not, and we say so. The current value is never wrong either way — only the record of who touched it without changing it. A dedicated integration account (question #11) would let us record genuine ones and drop ours.
+
+This limitation applies **only to Salesforce-side re-types**. Portal history is written at save time and is complete.
 
 **Step 2 is what stops a delayed echo from eating a newer portal edit.** A field is locked while its record has a queue row naming it. Without this, our own echo can arrive carrying Salesforce's timestamp — which is always *later* than the portal edit that caused it — and beat a portal edit made in between:
 
@@ -336,9 +380,34 @@ With step 2, `city` is locked — Mumbai is still in `fields_pending` — so the
 
 **What locks a field:** a queue row with status `pending` **or** `needs_attention`. A blocked row keeps its lock on purpose. If it unlocked, the next sweep would see Salesforce's value, find nothing pending, and quietly undo the finance user's change — which is precisely the work a human is supposed to be looking at.
 
-**Step 3 writes a history row rather than discarding.** This was a real gap: an earlier revision skipped stale changes silently, so a genuine edit by a real sales person left no trace anywhere. The brief counts that as losing a change. Now the value loses but is still on record, with who set it and when.
+**Step 3 catches the echo that arrives after the lock has gone.** Step 2 only protects a field while its queue row exists. Once the send succeeds the row is deleted, and an echo still in flight arrives to an unlocked field carrying *Salesforce's* clock — which, if it runs a few seconds ahead of ours, beats a portal edit made in between (the worked example is in §4 under `last_sent_value`).
 
-**Step 4's `time_is_approximate` flag is the answer to "which field changed?"** A whole-record payload carries one time for the whole record. That time is an *upper bound* on when any single field changed — not the field's own time. Writing it in as if it were precise would let a guess outrank a fact later. So we mark it, §7 breaks ties in favour of precise values, and the next real webhook for that field replaces the guess with a known time.
+Comparing against `last_sent_value` needs no timer and nothing to expire. But it is not perfect, and the imperfection is worth stating:
+
+> If a sales user genuinely sets a field *back* to the exact value we last sent, we will mistake it for a late echo and record it as superseded instead of applying it.
+
+We accept that, because the two mistakes are not equally bad:
+
+| | Result |
+|---|---|
+| Treat a real edit as an echo | Wrong for up to 15 minutes. The next sweep sees Salesforce differs, finds nothing pending, and applies it. **Self-healing.** |
+| Treat a late echo as a real edit | A user's work is silently reverted. Nothing ever notices. **Permanent.** |
+
+Being wrong in the recoverable direction is the right default. A dedicated integration account would remove the ambiguity entirely by naming the echo's author — question #11.
+
+**Step 4 treats the two payload kinds differently, because only one of them knows anything about time.**
+
+A whole-record payload carries one time for the whole record. That time is an *upper bound* on when any single field changed — the record may have changed because of a completely different field. Ordering on it is unsound, so **we do not order on it at all.**
+
+Instead the sweep uses a fact it can rely on: we only reach step 4 if the field is unlocked, and unlocked means our last value was accepted by Salesforce. So if Salesforce is now showing something different, Salesforce changed it *after* our write. No timestamp needed.
+
+```
+Our city  = Noida, unlocked      -> so Salesforce accepted Noida at some point
+Sweep says Salesforce city = Pune -> someone changed it after that
+                                  -> apply Pune, mark the time approximate
+```
+
+The approximate time is still recorded, so history has something, but it never decides a contest. And the first line of step 4 is what stops a guess becoming permanent: **any precise webhook replaces an approximate state outright**, whatever the two timestamps say. The guess is provisional by design.
 
 **Note how the portal is never permanently locked out.** An earlier revision said a whole-record message may never overwrite a portal-sourced field, which would have barred Salesforce from *ever* updating a field the portal once touched. The question is not who touched it last; it is **whether our change has landed yet**. Once the queue row clears, Salesforce competes for that field on equal terms.
 
@@ -383,11 +452,37 @@ every tick:
   otherwise                         ->  UPDATE, all remaining fields in ONE call
      (a relationship field is sent as the target's salesforce_id, never ours)
 
-  on success  -> delete the row, but ONLY if version is unchanged.
-                 If it changed, a portal edit landed mid-flight: leave it pending.
-  on TEMPORARY error  -> attempts++, next_attempt_at = now + backoff, stay pending
-  on PERMANENT error  -> status 'needs_attention', store Salesforce's reason
+  EVERY response path re-reads the version first:
+
+  success                -> version same?  remove the fields we sent,
+                                           set last_sent_value on each,
+                                           delete the row if empty
+                            version moved? remove nothing, stay pending, send again
+
+  "already exists"       -> treat as SUCCESS. Take the salesforce_id from the
+                            response (or read it back by our reference), then
+                            follow the success path above, version check included
+
+  TEMPORARY error        -> attempts++, next_attempt_at = now + backoff,
+                            stay pending. Version is irrelevant: nothing cleared
+  timeout / no response  -> treat as TEMPORARY. We do not know whether it landed,
+                            and A-6 makes repeating it safe
+
+  PERMANENT error        -> version same?  status 'needs_attention' + the reason
+                            version moved? back to 'pending'. A newer edit arrived
+                                           and may well have fixed what was refused
 ```
+
+**Why the version is re-read on every path, not just on success.** The row can be touched by a portal save at any moment, including while a call is in the air. Miss the check on one path and that path corrupts the queue in its own way:
+
+| Path | What goes wrong without the check |
+|---|---|
+| Success | A save that landed mid-flight is marked as sent and never actually goes |
+| "Already exists" | Same, with the extra damage that the record never gets its `salesforce_id` if we also mis-handle it as a failure |
+| Permanent error | A record is parked for a human over a value the user has **already corrected** |
+| Temporary / timeout | Nothing — the row is untouched, so there is nothing to get wrong |
+
+**One transaction per outcome.** Writing `salesforce_id`, setting `last_sent_value`, and changing the queue row happen together or not at all. A crash between them would leave a record that exists in Salesforce but has no id on our side — and then every future update to it, and every contact pointing at it, is stuck.
 
 **The worker does not need to check whether Salesforce has overtaken it.** An earlier revision had it drop any field whose `source` had become `'salesforce'`. That check is now unreachable: a field named in a queue row is locked (§5 step 2), so nothing from Salesforce can change it while the row exists. The lock makes the check unnecessary, so it is gone — one less branch, and one less thing to keep in step.
 
@@ -405,9 +500,16 @@ every tick:
 
 ## 7. The rule when both sides change the same record
 
-**Newest change wins, field by field. The losing value is kept in history with its actor and time.**
+The rule has two halves, and earlier revisions of this document stated only the first — which contradicted §5. Both halves, in order:
 
-For each field independently:
+> **1. A portal change that has not yet reached Salesforce wins its field.**
+> **2. Otherwise, the newest change wins, field by field.**
+>
+> Either way, the losing value is kept in history with its actor and time.
+
+Half 1 comes first because it is a precondition, not an exception. While a field sits in a queue row, §5 step 2 refuses every incoming change for it regardless of time. So for that window the portal wins **by construction** — timestamps are not consulted at all.
+
+Half 2 is the rule everyone means by "newest wins", and it governs every field that is not waiting to be sent:
 
 ```
 incoming.time  >  field_state.changed_at   ->  incoming wins
@@ -415,17 +517,20 @@ incoming.time  <  field_state.changed_at   ->  incoming is ignored
 incoming.time  == field_state.changed_at   ->  tie-break below
 ```
 
+**Why half 1 has to exist.** Without it, our own echo beats the portal edit that replaced it, because the echo carries Salesforce's clock and that is always later than the portal save behind it (§5 steps 2 and 3). The lock is what makes a portal edit survive the journey to Salesforce and back.
+
+**What it costs.** A genuine Salesforce edit landing while a portal change is in flight loses, even if it is newer. That is a real deviation from "newest wins" and it is listed below among the cases the guarantee does not cover. The window is the few seconds between a portal save and Salesforce accepting it.
+
 ### The tie-break
 
 A tie-break is needed because Salesforce may round timestamps to the second. Without a stated rule the outcome would depend on luck, which we could not justify to the client.
 
 ```
-incumbent time_is_approximate = true   ->  the precise incoming value wins
-incumbent source = 'portal'            ->  Salesforce wins the tie
-incumbent source = 'salesforce'        ->  first applied wins; ignore the tie
+incumbent source = 'portal'      ->  Salesforce wins the tie
+incumbent source = 'salesforce'  ->  first applied wins; ignore the tie
 ```
 
-The first line is checked first: a known time always beats one we inferred from a whole-record payload. That is how an approximation gets corrected rather than entrenched.
+A tie can only happen between two **precise** times. An approximate incumbent never reaches this point — §5 step 4 applies the precise value outright, without comparing, because a known time beats a guess. That is how an approximation gets corrected rather than entrenched.
 
 The second line matters more than it looks. An earlier revision said simply *"Salesforce always wins ties"*, which broke ordering inside Salesforce's **own** stream: two sales edits 300 ms apart both stamped `10:00:00` would arrive out of order, the newer would apply, and the older would then overwrite it. Letting the first-applied stand when both sides of the comparison are Salesforce's fixes that.
 
@@ -456,11 +561,45 @@ Why:
 2. A locked field cannot be changed by anything arriving from Salesforce (§5 step 2). So while our change is in flight, nothing can overwrite it — not a genuine Salesforce edit, and not a delayed echo of our own earlier write.
 3. A queue row's fields are cleared only when Salesforce has acknowledged the values the worker read **and** no portal edit landed mid-flight (the version check). The row is deleted when its last field clears.
 4. Therefore: **no queue row for a record ⟹ Salesforce holds the latest portal value for every field of that record.**
-5. Every Salesforce change arrives as a webhook, or — if that webhook is lost — is picked up by the sweep within 15 minutes (§10).
-6. An unlocked field accepts an incoming change unless it is older than ours, in which case ours is already the value Salesforce holds by point 4.
-7. So once saving stops and the queue empties, every field is unlocked and both sides hold the same value. ∎
+5. After the row is deleted the lock is gone, but `last_sent_value` still records what Salesforce accepted. An echo of a write we have since replaced is recognised and discarded (§5 step 3), so a late echo cannot undo point 4 either.
+6. Every Salesforce change arrives as a webhook, or — **if that webhook is lost** — is picked up by the sweep within 15 minutes (§10). *This point, and only this point, depends on assumption A-3.*
+7. An unlocked field accepts an incoming change unless it is older than ours, in which case ours is already the value Salesforce holds by point 4.
+8. So once saving stops and the queue empties, every field is unlocked and both sides hold the same value. ∎
 
-The argument rests entirely on points 2 and 4. If a field could be modified while its change was in flight, or if a row could be deleted without its values having landed, the guarantee would not hold — which is why those are the two places the design is most careful.
+The argument rests on points 2, 4 and 5. If a field could be modified while its change was in flight, if a row could be deleted without its values having landed, or if a late echo could overwrite a newer value, the guarantee would fail — which is why those are the three places the design is most careful.
+
+**Point 6 is the honest weak link.** If no webhook is ever lost, convergence needs nothing beyond what the brief confirms. The moment one is lost — which the brief says *will* happen during an outage — convergence depends entirely on a Salesforce capability nobody has confirmed we have. Hence the table below.
+
+### Guaranteed, versus dependent on an unconfirmed Salesforce capability
+
+The brief tells us webhooks arrive and a record API exists. Everything else we are assuming. This splits what we can promise from what we are hoping for.
+
+**Holds on what the brief confirms — no unconfirmed API needed:**
+
+| Behaviour | Why it holds |
+|---|---|
+| A duplicate webhook changes nothing | `event_id` is a primary key |
+| Out-of-order webhooks are ordered correctly per field | We compare times per field, not per record |
+| Our updates never loop | Inbound never writes to the outbound queue |
+| Pending work survives our restart | The queue is a table, not memory |
+| We never exceed 100 requests/second | Self-imposed 80/second, retries counted |
+| Portal-side history is complete | Written at save time, independent of Salesforce |
+| A late echo cannot revert a newer portal edit | Field locking plus `last_sent_value` |
+| Both sides converge, **provided no webhook is lost** | Points 1–5 and 7 above |
+
+**Depends on an assumption — if it is wrong, this behaviour is not available:**
+
+| Behaviour | Needs | If the assumption fails |
+|---|---|---|
+| Recovering changes whose webhooks were lost | **A-3** | No recovery short of comparing all 5M records. Convergence after an outage is lost. |
+| Convergence after any lost webhook | **A-3** | The two sides stay different until someone notices |
+| Ordering a recovered change sensibly | **A-3b** | If the query returns per-field times, we get *better* than designed, not worse |
+| The 21-minute and 5.2-minute figures | **A-3c** | The schedule changes; the design does not |
+| A retried create not duplicating a record | **A-6** | Search-before-create, with a real race. The `UNIQUE` constraint on `salesforce_id` turns the failure loud rather than silent. |
+| Rejecting forged webhooks | **A-7** | Shared secret plus a network allow-list — weaker |
+| Telling a genuine re-type from our own echo | integration account (question #11) | We record neither, and say so |
+
+Four of those — A-3, A-3b, A-3c, A-6 — are the first two questions on the list in §1, which is where they belong.
 
 **What we do not guarantee: that the newest edit always wins across the two systems.**
 
@@ -487,6 +626,8 @@ Stated here so they are found by us rather than by the client.
 |---|---|---|
 | **A field blocked in `needs_attention`** | The field stays locked and the two sides stay different until a person resolves it. | Deliberate. Unlocking it would let the next sweep quietly undo the finance user's change — the exact work the human is there to review. §11 watches the count. |
 | **A Salesforce edit inside the in-flight window** | It is recorded in history as `superseded`, but our value wins in both systems even though theirs was newer. | Salesforce has no conflict rule and we cannot give it one. Nothing is unrecoverable; the value and its author are on record. |
+| **A sales user sets a field back to the exact value we last sent** | Mistaken for a late echo, recorded as `superseded`, not applied. | The sweep repairs it within 15 minutes. We chose the recoverable error over the permanent one (§5 step 3). |
+| **A Salesforce re-type that changes nothing** | Not recorded in history at all. | Indistinguishable from our own echo; recording them all would double the history table (§5 step 1). |
 | **History of Salesforce edits during an outage** | Current values are recovered; intermediate values are not (§10). | A-3b. The cure is a replay stream, which is question #1. |
 | **An outage longer than the sweep window** | Changes older than 24 hours are not recovered. | The brief specifies 6 hours. A longer window costs more API calls and is a configuration change, not a redesign. |
 | **A-3 turning out to be false** | No recovery of lost webhooks at all, short of comparing 5M records. | The single most important question to ask, and marked as such. |
@@ -672,6 +813,21 @@ The 10% and 25% figures are illustrative, not measured — we would watch the re
 
 Inbound recovery finishes inside the first minute and runs alongside, since it is the routine sweep.
 
+### When the 30-second promise does not hold
+
+The brief asks for 30 seconds *"while both systems are up"*. That is the normal case and we meet it comfortably — at 5 saves/second against 77.6/second of capacity we use about 6% of the budget, so a typical sync is a second or two.
+
+But "both systems are up" is doing real work in that sentence, and there are four cases where 30 seconds is not achievable. They are listed here rather than left to be discovered:
+
+| Case | Actual delay | Why |
+|---|---|---|
+| **A webhook is lost** (not an outage — a dropped request, a brief hiccup) | **up to 15 minutes** | Nothing tells us it is missing. The sweep is what finds it, and the sweep runs every 15 minutes. |
+| **Catching up after a 6-hour outage** | **25–34 minutes** | The backlog is rate-limited by design. The brief treats this as a separate target, and so do we. |
+| **A field blocked in `needs_attention`** | **until a person acts** | Salesforce refused the change. No amount of waiting fixes it. |
+| **A record waiting for its customer's create** | **one extra tick** | A contact cannot be sent before its customer has a Salesforce id. Seconds, not minutes, but not zero. |
+
+The first one is the one worth saying out loud on the call, because it is easy to miss: **the sweep interval sets our worst-case sync time whenever a webhook goes missing.** Running it every 15 minutes is a choice, not a constant. Running it every 2 minutes would cut that delay by a factor of seven and cost proportionally more reads (§10's 2.4 requests/second becomes about 18). We picked 15 minutes because lost webhooks should be rare; if they turn out not to be, the dial is right there.
+
 ### The maximum sustainable save rate
 
 The queue drains only while send capacity exceeds arrivals:
@@ -773,7 +929,9 @@ The demo exists to prove four things the brief names: a duplicate, an older even
 | | | Two services + message broker | Brief requires Node.js alone |
 | Queue granularity | One row per record, no value stored | One row per field, value stored | Tripled the API calls and could send a value a newer edit had replaced |
 | Queue uniqueness | `PRIMARY KEY (record_type, record_id)` | Partial unique index on `status='pending'` | Allowed a second row beside a blocked one — two rows racing to send the same record |
-| Delayed echoes | A queue row locks its fields | Remember each value we sent and match it on return | Needs a store of sent values and a rule for when to forget them; the lock is already there and expires exactly when it should |
+| Echoes during the send | A queue row locks its fields | Remember every value sent, with a time window | No window length is right in both directions; the lock expires exactly when it should |
+| Echoes after the send | One `last_sent_value` per field | A log of sent values with expiry | One column, nothing to expire. Costs a rare false positive that the sweep repairs |
+| Ordering a whole-record payload | Do not order on it at all | Compare its record-level time to field times | A record-level time is an upper bound, so the comparison is unsound. "Salesforce differs from what we gave it" is a fact we can use instead |
 | A change that loses | History row with `outcome='superseded'` | Discard it silently | The brief counts a dropped earlier value as losing a change |
 | Whole-record timestamps | Stored, but flagged `time_is_approximate` | Treated as the field's own time | A record-level time is an upper bound, not a fact; untagged, a guess outranks a known time later |
 | Recovery position | Fixed 24-hour rolling window | Advancing watermark | A table, an advancement rule, a metric, and a gap bug — all for no benefit, since over-fetching is free |
@@ -793,13 +951,13 @@ The demo exists to prove four things the brief names: a duplicate, an older even
 | 1. Assumptions and the questions you would ask | §1 | 14 assumptions, 13 ranked questions, each with "if wrong" |
 | 2. Systems, who calls whom, network boundary, interface each side | §2 | Three parties, diagram, both interfaces, two services with the boundary named as two tables |
 | 3. Subproblems in build order; components only when needed | §3 | 7 steps plus a step 0; ordering principle stated; no component introduced without a subproblem |
-| 4. The data you store | §4 | Five tables, each justified; the deleted watermark explained |
+| 4. The data you store | §4 | Six tables, each justified; the deleted watermark explained |
 | 5. Inbound path, webhook to database | §5 | Front door, processor, whole-record rule, relationship translation, failure path |
 | 6. Outbound path, portal edit to Salesforce call | §6 | Save transaction, worker loop, rate limit, retry classification, version check |
-| 7. Rule when both sides change the same record | §7 | Newest-wins per field, tie-break, worked example, rejected alternative, **and an explicit convergence claim with its limits** |
+| 7. Rule when both sides change the same record | §7 | Both halves of the rule (in-flight portal change wins; otherwise newest wins per field), tie-break, worked example, rejected alternative, a convergence proof with its limits, and a split of guaranteed behaviour from assumption-dependent behaviour |
 | 8. Duplicate webhook; older webhook after a newer one | §8 | Primary key for duplicates; per-field time comparison for ordering |
 | 9. The rule that stops a loop | §9 | Structural, no timers; plus the audit-trail half |
-| 10. The 6-hour outage: what is on disk, how you drain it, minutes of arithmetic | §10 | Both directions, what is on disk, the sweep, **25 / 28 / 34 minutes with the division shown**, sustainable ceiling, and the stated history limitation |
+| 10. The 6-hour outage: what is on disk, how you drain it, minutes of arithmetic | §10 | Both directions, what is on disk with sizes, the sweep, **25 / 28 / 34 minutes with the division shown**, the four cases where 30 seconds does not hold, sustainable ceiling, and the stated history limitation |
 | 11. Three numbers you would watch, and when you call someone | §11 | Three with thresholds, plus two watched-not-paged including the clock-drift signal |
 | 12. What you are leaving out | §12 | Eleven items with reasons and costs |
 
