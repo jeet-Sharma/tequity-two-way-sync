@@ -164,6 +164,15 @@ export class Worker {
       ? result.salesforceId
       : undefined
 
+    // A-6 says a create always answers with an id. If one ever does not, the
+    // record would be left with no salesforce_id and nothing owed — stranded,
+    // with every contact pointing at it stuck too. Treat it as a temporary
+    // failure so the row stays pending and we try again.
+    if (wasCreate && !gotId
+        && (result.kind === 'success' || result.kind === 'already-exists')) {
+      result = { kind: 'temporary', error: 'create response carried no id' }
+    }
+
     withTransaction(this.db, () => {
       // Everything about this outcome lands together, or none of it does.
       const current = this.db.prepare(

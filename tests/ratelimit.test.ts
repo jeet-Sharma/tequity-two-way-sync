@@ -11,13 +11,15 @@ test('it never lets more than N through in a second', async () => {
   l.stop()
 })
 
-test('retries and sweep reads come out of the same budget', async () => {
+test('every take() is counted, whatever the caller is doing', async () => {
   const l = new RateLimiter(1000)
-  for (let i = 0; i < 5; i++) await l.take()   // writes
-  for (let i = 0; i < 5; i++) await l.take()   // retries
-  for (let i = 0; i < 5; i++) await l.take()   // sweep reads
+  for (let i = 0; i < 15; i++) await l.take()
   assert.equal(l.used(), 15)
-  // If retries were free, the brief's 100/sec cap would be broken silently.
+  // This is a claim about the limiter alone. That the worker's RETRIES and the
+  // sweep's page reads really pass through one limiter is a claim about the
+  // callers, and is proved by driving both for real in
+  // tests/review-fixes.test.ts — "worker retries and sweep pages really do
+  // share one budget". Counting take() calls here cannot prove that.
   l.stop()
 })
 

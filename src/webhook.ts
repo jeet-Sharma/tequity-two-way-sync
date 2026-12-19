@@ -1,5 +1,6 @@
 import { createServer, type Server } from 'node:http'
 import { createHmac, timingSafeEqual } from 'node:crypto'
+import { normalizeEvent } from './inbound.ts'
 
 // Watched, not paged (spec §11): either someone is probing our public endpoint,
 // or the client rotated the secret.
@@ -16,15 +17,11 @@ export function verifySignature(secret: string, rawBody: string, header: string)
   return timingSafeEqual(given, expected)
 }
 
-function wellFormed(raw: string): boolean {
+/** Parsed and in one shape, or null. Accepts the brief's names and our own. */
+function readEvent(raw: string) {
   let parsed: any
-  try { parsed = JSON.parse(raw) } catch { return false }
-  return Boolean(
-    parsed && typeof parsed.eventId === 'string'
-    && typeof parsed.recordType === 'string' && typeof parsed.recordId === 'string'
-    && parsed.fields && typeof parsed.fields === 'object'
-    && typeof parsed.occurredAt === 'string',
-  )
+  try { parsed = JSON.parse(raw) } catch { return null }
+  return normalizeEvent(parsed)
 }
 
 /**
@@ -38,6 +35,10 @@ export function startWebhookServer(db: any, secret: string, port: number): Promi
       res.writeHead(404).end()
       return
     }
+    // Decode as one stream, not chunk by chunk: a character whose bytes are
+    // split across two TCP reads would otherwise become U+FFFD, the signature
+    // would fail, and a genuine change would be lost behind a 401.
+    req.setEncoding('utf8')
     let raw = ''
     req.on('data', (c) => { raw += c })
     req.on('end', () => {
@@ -46,9 +47,10 @@ export function startWebhookServer(db: any, secret: string, port: number): Promi
         res.writeHead(401).end()
         return
       }
-      if (!wellFormed(raw)) { res.writeHead(400).end(); return }
+      const event = readEvent(raw)
+      if (!event) { res.writeHead(400).end(); return }
 
-      const eventId = JSON.parse(raw).eventId as string
+      const eventId = event.eventId
       try {
         db.prepare(
           `INSERT INTO inbound_events (event_id, received_at, raw_body, status, attempts, next_attempt_at)

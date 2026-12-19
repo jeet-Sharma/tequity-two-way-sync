@@ -1,6 +1,6 @@
 import type { RecordType } from './db.ts'
 import { withTransaction } from './state.ts'
-import { applyIncomingField, resolveRecordId, resolveCustomerId } from './inbound.ts'
+import { applyIncomingField, resolveRecordId, resolveCustomerId, normalizeEvent } from './inbound.ts'
 
 const MAX_ATTEMPTS = 3
 
@@ -25,15 +25,16 @@ export function processStoredEvents(db: any, limit: number, now: string): number
   for (const row of rows) {
     try {
       withTransaction(db, () => {
-        const e = JSON.parse(row.raw_body)
-        const t = e.recordType as RecordType
+        const e = normalizeEvent(JSON.parse(row.raw_body))
+        if (!e) throw new Error('stored body is not a webhook we can act on')
+        const t = e.recordType
 
         // Spec §5: salesforce_id, then OUR reference, then create. Matching the
         // reference is what stops the echo of our own create duplicating it.
         const id = resolveRecordId(db, t, e.recordId, e.reference)
 
         const outcomes: string[] = []
-        for (const [field, value] of Object.entries(e.fields as Record<string, string>)) {
+        for (const [field, value] of Object.entries(e.fields)) {
           let v: string | null = value
           if (t === 'contact' && field === 'customer_id' && v !== null) {
             v = String(resolveCustomerId(db, v))      // their id -> ours

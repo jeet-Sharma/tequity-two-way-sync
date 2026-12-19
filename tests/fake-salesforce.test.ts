@@ -89,8 +89,14 @@ test('an edit posts a signed webhook, and webhooks() captures it', async () => {
   // Two: Salesforce announces the create as well as the edit. That create echo
   // is exactly what the loop rule (spec §9) has to survive, so the fake must send it.
   assert.equal(seen.length, 2)                       // they really went over the wire
-  assert.equal(JSON.parse(seen[0].body).fields.city, 'Noida')
-  assert.equal(JSON.parse(seen[1].body).fields.city, 'Pune')
+  // The names are the brief's own: objectType and changedFields.
+  const first = JSON.parse(seen[0].body)
+  assert.equal(first.changedFields.city, 'Noida')
+  assert.equal(first.objectType, 'contact')
+  assert.equal(first.reference, '1', 'a create echo names the reference we gave')
+  const second = JSON.parse(seen[1].body)
+  assert.equal(second.changedFields.city, 'Pune')
+  assert.equal(second.reference, undefined, 'an ordinary edit has no reference')
   await f.stop(); await sink.stop()
 })
 

@@ -273,7 +273,7 @@ test('a full round trip settles and stops', async () => {
   // the fake posts an echo; we feed it through the inbound rule
   const echo = JSON.parse(fake.webhooks().at(-1)!.body)
   applyIncomingField(db, {
-    recordType: 'contact', recordId: 1, fieldName: 'city', value: echo.fields.city,
+    recordType: 'contact', recordId: 1, fieldName: 'city', value: echo.changedFields.city,
     changedBy: echo.changedBy, occurredAt: echo.occurredAt, approximate: false,
   })
   assert.equal(queueRowCount(db), 0)        // nothing queued back. There is no step 5.

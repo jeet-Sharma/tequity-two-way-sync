@@ -59,12 +59,19 @@ async function main(): Promise<void> {
   head(1, "The brief's own story: two people, two fields, same moment")
   // ------------------------------------------------------------------
   db.prepare("INSERT INTO customers (id, salesforce_id, name, created_at, updated_at) VALUES (1,'SF-C1','Acme','T0','T0')").run()
-  db.prepare("INSERT INTO contacts (id, customer_id, created_at, updated_at) VALUES (1,1,'T0','T0')").run()
 
   console.log('   09:00  sales creates Ramesh in Salesforce, city = Delhi, phone = 111')
-  savePortalEdit(db, 'contact', 1, { full_name: 'Ramesh', city: 'Delhi', phone: '111' },
-    'sales@vendor.com', T('09:00:00'))
-  await worker().tick(T('09:00:01'))
+  // Salesforce really creates it, and really posts the webhook. We have never
+  // seen this record, so the inbound path has to create our side of it.
+  const sfId = fake.createRecord(
+    'contact', { full_name: 'Ramesh', city: 'Delhi', phone: '111' },
+    'sales@vendor.com', T('09:00:00'),
+  )
+  await deliver(JSON.parse(fake.webhooks().at(-1)!.body))
+  processStoredEvents(db, 50, T('09:00:02'))
+  check('we now hold the record Salesforce made', getValue(db, 'contact', 1, 'full_name'), 'Ramesh')
+  check('linked by its Salesforce id',
+    db.prepare('SELECT salesforce_id FROM contacts WHERE id=1').get().salesforce_id, sfId)
 
   console.log('   10:00  finance corrects the city to Noida in the portal')
   savePortalEdit(db, 'contact', 1, { city: 'Noida' }, 'finance@client', T('10:00:00'))
@@ -72,8 +79,8 @@ async function main(): Promise<void> {
 
   console.log('   10:00  at the same moment, sales changes the phone to 222 in Salesforce')
   await deliver({
-    eventId: 'evt-phone', recordType: 'contact', recordId: 'SF-1',
-    fields: { phone: '222' }, changedBy: 'sales@vendor.com', occurredAt: T('10:00:00'),
+    eventId: 'evt-phone', objectType: 'Contact', recordId: sfId,
+    changedFields: { phone: '222' }, changedBy: 'sales@vendor.com', occurredAt: T('10:00:00'),
   })
   processStoredEvents(db, 50, T('10:00:02'))
 

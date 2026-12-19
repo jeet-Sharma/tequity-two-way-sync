@@ -136,11 +136,12 @@ export function resolveRecordId(
   if (ourReference !== undefined) {
     const ours = db.prepare(`SELECT id, salesforce_id FROM ${TABLE[t]} WHERE id = ?`)
       .get(Number(ourReference))
-    if (ours) {
-      if (ours.salesforce_id === null) {
-        db.prepare(`UPDATE ${TABLE[t]} SET salesforce_id = ? WHERE id = ?`)
-          .run(salesforceId, ours.id)
-      }
+    // Only a record we have NOT yet linked can be the one this create is about.
+    // A row that already carries a different salesforce_id belongs to another
+    // Salesforce record, and grafting these fields onto it would merge two.
+    if (ours && ours.salesforce_id === null) {
+      db.prepare(`UPDATE ${TABLE[t]} SET salesforce_id = ? WHERE id = ?`)
+        .run(salesforceId, ours.id)
       return ours.id as number
     }
   }
@@ -149,6 +150,44 @@ export function resolveRecordId(
     `INSERT INTO ${TABLE[t]} (salesforce_id, created_at, updated_at) VALUES (?, ?, ?)`,
   ).run(salesforceId, 'unknown', 'unknown')
   return Number(r.lastInsertRowid)
+}
+
+/**
+ * One shape for an incoming event, whatever it was called on the wire.
+ *
+ * The brief's sample webhook says objectType and changedFields; our own fake
+ * and our tests grew up saying recordType and fields. Both are accepted and
+ * everything past this point sees one shape. Returns null if the body is not a
+ * webhook we can act on, which is what the front door turns into a 400.
+ */
+export type NormalEvent = {
+  eventId: string
+  recordType: RecordType
+  recordId: string
+  fields: Record<string, string>
+  changedBy?: string
+  occurredAt: string
+  reference?: string
+}
+
+export function normalizeEvent(e: any): NormalEvent | null {
+  if (!e || typeof e !== 'object') return null
+  const type = String(e.recordType ?? e.objectType ?? '').toLowerCase()
+  const fields = e.changedFields ?? e.fields
+  if (type !== 'customer' && type !== 'contact') return null
+  if (typeof e.eventId !== 'string' || typeof e.recordId !== 'string') return null
+  if (typeof e.occurredAt !== 'string') return null
+  if (!fields || typeof fields !== 'object') return null
+  return {
+    eventId: e.eventId,
+    recordType: type as RecordType,
+    recordId: e.recordId,
+    fields: fields as Record<string, string>,
+    changedBy: e.changedBy,
+    occurredAt: e.occurredAt,
+    reference: e.reference === undefined || e.reference === null
+      ? undefined : String(e.reference),
+  }
 }
 
 /** A contact's customer link. Creates a stub holding only the salesforce_id. */

@@ -100,6 +100,10 @@ Users never cross: a sales user talks only to Salesforce, a portal user only to 
 
 **Their side — the record API we call.** Create and update on Customer and Contact; a "changed since" bulk read (A-3). Create must accept a unique reference we supply and return the record's id, including on a repeat (A-6).
 
+We take those names exactly as the brief prints them. The endpoint also accepts `recordType`/`fields` as aliases for `objectType`/`changedFields`, because our own fake and our tests grew up using them; both are turned into one shape the moment the body is read, so no rule downstream has to know which arrived. `objectType` is matched without regard to case, so the brief's `"Contact"` and our `"contact"` are the same thing.
+
+On a create, the echo Salesforce posts back carries the `reference` we supplied (A-6). This matters more than it looks: without it the echo of our own create cannot be told apart from a record we have never seen, and we make a second copy of it. The fake posts it, and the rule that consumes it is step 2 of the record lookup in §5.
+
 **Our side — the webhook endpoint.** One HTTPS address. Replies `200` once the raw message is on disk, `401` for a bad signature, `400` for a malformed body.
 
 ### Two services, and what crosses the boundary
@@ -189,6 +193,16 @@ Metadata only; the value lives once, in the table above. Every conflict and orde
 `source` is load-bearing, not decoration: it decides the equal-timestamp tie-break (§7) and tells the worker when its queued change has already been overtaken (§6).
 
 **`time_is_approximate` exists because a whole-record payload does not tell us when an individual field changed.** It carries one time for the whole record, which is only an *upper bound* on when any one field changed. Writing that time into a field's `changed_at` and then treating it as precise would let a guess beat a fact. So we mark it, and §7 never orders by an approximate time. The next real webhook for that field replaces the approximation with a known time.
+
+**Replacing it means clearing the flag, not only moving the clock.** A webhook that carries the value we already hold still tells us something: it tells us *exactly* when that value was set. Step 1 of §5 moves `changed_at` forward to that precise time — and must also set `time_is_approximate` back to false. Leaving it set would keep the field marked a guess at a time we now know, and step 4 lets any later-arriving fact beat a guess, **including one that is older than the clock it beats**:
+
+| Time | Event | Without clearing the flag | With it cleared |
+|---|---|---|---|
+| 10:00 | the sweep recovers `city = Pune` | applied, clock 10:00, flagged a guess | same |
+| 10:30 | the delayed webhook for that same change arrives | same value; clock moves to 10:30, **still flagged a guess** | clock 10:30, now a known time |
+| 10:20 | an older webhook, `city = Agra`, arrives late | "a fact beats a guess" → **Agra wins** | 10:20 < 10:30 → stale, Pune stands |
+
+The left column is wrong, and it is wrong on ordinary traffic: §10 has the sweep deliberately re-read a window it has mostly already seen, so "a sweep-recovered value, then the real webhook for it" is the common case, and the brief guarantees out-of-order delivery.
 
 **`last_sent_values` is how we recognise a late echo of our own write.** A queue row locks its fields, but the lock dies when the row is deleted — and the echo can arrive after that:
 

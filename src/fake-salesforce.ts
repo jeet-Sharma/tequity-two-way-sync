@@ -18,6 +18,8 @@ export type Fake = {
   stop(): Promise<void>
   setDown(down: boolean): void
   failNext(kind: 'temporary' | 'permanent', times: number): void
+  /** Salesforce creating a record on its own. Returns the id it minted. */
+  createRecord(t: string, fields: FakeRecord, by: string, at: string): string
   edit(t: string, sfId: string, fields: FakeRecord, by: string, at: string): void
   records(): Map<string, FakeRecord>
   callCount(): number
@@ -47,11 +49,18 @@ export async function startFakeSalesforce(o: FakeOptions): Promise<Fake> {
   let windowCount = 0
   let forced: { kind: 'temporary' | 'permanent'; times: number } | null = null
 
-  function post(type: string, sfId: string, fields: FakeRecord, by: string, at: string): void {
+  function post(
+    type: string, sfId: string, fields: FakeRecord, by: string, at: string,
+    reference?: string,
+  ): void {
     const eventId = `evt-${sent.length + 1}`
+    // The brief's wire format, names and all. On a create the echo carries back
+    // the reference we supplied (A-6): without it the echo of our own create
+    // cannot be told from a record we have never seen, and we make a duplicate.
     const body = JSON.stringify({
-      eventId, recordType: type, recordId: sfId, fields,
-      changedBy: by, occurredAt: toSecond(at),
+      eventId, recordId: sfId, objectType: type, occurredAt: toSecond(at),
+      changedBy: by, changedFields: fields,
+      ...(reference === undefined ? {} : { reference: String(reference) }),
     })
     const signature = o.secret ? createHmac('sha256', o.secret).update(body).digest('hex') : ''
     sent.push({ eventId, body, signature })
@@ -128,7 +137,7 @@ export async function startFakeSalesforce(o: FakeOptions): Promise<Fake> {
         records.set(id, { ...fields })
         const at = occurredAt ?? new Date().toISOString()
         meta.set(id, { type, changedAt: at, changedBy: changedBy ?? 'integration' })
-        post(type, id, { ...fields }, changedBy ?? 'integration', at)
+        post(type, id, { ...fields }, changedBy ?? 'integration', at, reference)
         return send(201, { id })
       }
 
@@ -160,6 +169,14 @@ export async function startFakeSalesforce(o: FakeOptions): Promise<Fake> {
     }),
     setDown: (d) => { down = d },
     failNext: (kind, times) => { forced = { kind, times } },
+    createRecord(type, fields, by, at) {
+      // No reference: this record is not an echo of anything we sent.
+      const id = `SF-${nextId++}`
+      records.set(id, { ...fields })
+      meta.set(id, { type, changedAt: at, changedBy: by })
+      post(type, id, { ...fields }, by, at)
+      return id
+    },
     edit(type, sfId, fields, by, at) {
       if (!records.has(sfId)) throw new Error(`fake: no record ${sfId}`)
       records.set(sfId, { ...records.get(sfId)!, ...fields })

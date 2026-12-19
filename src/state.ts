@@ -129,12 +129,19 @@ export function recordSuperseded(db: any, c: Change): void {
  * Move the ordering clock only. changed_by and source are deliberately left
  * alone: spec §4 — changed_at says when this value was last confirmed, not who
  * did something. Authorship lives in field_history.
+ *
+ * It also clears time_is_approximate, because this is only ever called with a
+ * precise time that is newer than the one we hold: spec §4's "the next real
+ * webhook replaces the approximation with a known time". Leaving the flag set
+ * would keep the field marked a guess at a time we now know exactly, and step 4
+ * lets any later-arriving fact beat a guess — including an OLDER one.
  */
 export function touchChangedAt(
   db: any, t: RecordType, id: number, field: string, at: string,
 ): void {
   db.prepare(
-    'UPDATE field_state SET changed_at = ? WHERE record_type=? AND record_id=? AND field_name=?',
+    `UPDATE field_state SET changed_at = ?, time_is_approximate = 0
+       WHERE record_type=? AND record_id=? AND field_name=?`,
   ).run(at, t, id, field)
 }
 
