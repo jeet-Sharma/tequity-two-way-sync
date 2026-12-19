@@ -1036,7 +1036,7 @@ The demo exists to prove four things the brief names: a duplicate, an older even
 | 7. Rule when both sides change the same record | §7 | Both halves of the rule (in-flight portal change wins; otherwise newest wins per field), tie-break, worked example, rejected alternative, a convergence proof with its limits, and a split of guaranteed behaviour from assumption-dependent behaviour |
 | 8. Duplicate webhook; older webhook after a newer one | §8 | Primary key for duplicates; per-field time comparison for ordering |
 | 9. The rule that stops a loop | §9 | Structural, no timers; plus the audit-trail half |
-| 10. The 6-hour outage: what is on disk, how you drain it, minutes of arithmetic | §10 | Both directions, what is on disk with sizes, the sweep, **25 / 28 / 34 minutes with the division shown**, the four cases where 30 seconds does not hold, sustainable ceiling, and the stated history limitation |
+| 10. The 6-hour outage: what is on disk, how you drain it, minutes of arithmetic | §10 | Both directions, what is on disk with sizes, the sweep, **27 / 30 / 36 minutes with the division shown**, the four cases where 30 seconds does not hold, sustainable ceiling, and the stated history limitation |
 | 11. Three numbers you would watch, and when you call someone | §11 | Three with thresholds, plus two watched-not-paged including the clock-drift signal |
 | 12. What you are leaving out | §12 | Eleven items with reasons and costs |
 
