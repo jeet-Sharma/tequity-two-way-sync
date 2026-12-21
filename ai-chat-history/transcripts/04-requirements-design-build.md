@@ -1,6 +1,6 @@
 # Session 4 — requirements, design, review rounds, plan, and the full TDD build
 
-Rendered from `69f38352-f0db-47e8-9fe4-8dc85866d6d4.jsonl` — 5318 records.
+Rendered from `69f38352-f0db-47e8-9fe4-8dc85866d6d4.jsonl` — 5789 records.
 
 This is a readable rendering. The byte-for-byte original is in `../raw/`.
 
@@ -17541,6 +17541,1150 @@ Re-exporting the live session so the history is as complete as possible, then co
 {
   "command": "cd \"$TEMP\" && node export.mjs 2>&1 | tail -2; cd /d/tequity_project && node -e \"\nconst fs=require('fs');\nconst live='C:/Users/jeet6/.claude/projects/d--tequity-project/69f38352-f0db-47e8-9fe4-8dc85866d6d4.jsonl';\nconst mine='ai-chat-history/raw/69f38352-f0db-47e8-9fe4-8dc85866d6d4.jsonl';\nconst a=fs.statSync(mine).size,b=fs.statSync(live).size;\nconsole.log('exported',a,'of',b,'bytes  (gap:',b-a,'bytes = this verification turn, still being written)');\n\"",
   "description": "Re-export the live session transcript"
+}
+```
+
+</details>
+
+<details><summary>tool result</summary>
+
+```
+04-requirements-design-build  |  69f38352-f0db-47e8-9fe4-8dc85866d6d4.jsonl  |  13070624  |  1450023
+subagent files copied: 10
+exported 13070624 of 13070624 bytes  (gap: 0 bytes = this verification turn, still being written)
+```
+
+</details>
+
+## Assistant · 2026-12-19T19:40:05.949Z
+
+<details><summary>tool call: <code>Bash</code></summary>
+
+```json
+{
+  "command": "git add docs/superpowers/specs/2026-12-19-two-way-sync-design.md && git commit -q -m \"design: correct the drain figures in the self-check table\n\nAppendix C still quoted 25 / 28 / 34 minutes for the outage drain. Section 10\nwas corrected to 27 / 30 / 36 in revision 5 when the sweep's share of the rate\nbudget was accounted for, and the self-check table was not updated with it.\n\nThe table that says 'we checked ourselves' is the worst place to carry a stale\nnumber, so this is the one to get right.\n\nCo-Authored-By: Claude Opus 5 <noreply@anthropic.com>\" && git log --oneline -1",
+  "description": "Commit the design-doc correction"
+}
+```
+
+</details>
+
+<details><summary>tool result</summary>
+
+```
+warning: in the working copy of 'docs/superpowers/specs/2026-12-19-two-way-sync-design.md', LF will be replaced by CRLF the next time Git touches it
+628780a design: correct the drain figures in the self-check table
+```
+
+</details>
+
+## Assistant · 2026-12-19T19:40:15.018Z
+
+<details><summary>tool call: <code>Bash</code></summary>
+
+```json
+{
+  "command": "git add ai-chat-history engineering-summary.md && git commit -q -m \"submission: the unedited AI chat history, and an engineering summary\n\nai-chat-history/ holds every AI conversation behind this work, in two forms.\nraw/ is the original session files copied byte for byte — four sessions, three\nof them from an earlier working folder, plus the ten sub-agent transcripts\n(the planning reviewer, the architecture reviewer, and the final code reviewer\nwhose findings produced f48e321). transcripts/ is the same material rendered as\nreadable Markdown; the rendering drops nothing, and raw/ is the authority.\n\nThe wrong turns are left in, as the brief asks. They include the defects a test\ncaught during the build and the ones the independent review caught afterwards.\n\nengineering-summary.md is separate from the history: the requirements analysis,\nthe architecture decisions and what they cost, the trade-offs that were not\nhidden, how the AI's drafts were checked, what was found wrong and corrected,\nand the verification results. Every figure in it was read from a command, not\nrecalled.\n\nCo-Authored-By: Claude Opus 5 <noreply@anthropic.com>\" && git log --oneline -1 && echo \"=== status ===\" && git status --short && echo \"(clean if nothing above)\"",
+  "description": "Commit the chat history and engineering summary"
+}
+```
+
+</details>
+
+<details><summary>tool result</summary>
+
+```
+warning: in the working copy of 'ai-chat-history/README.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'ai-chat-history/raw/23392e7a-eca1-4022-9bab-31427ef3eada.jsonl', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'ai-chat-history/raw/69f38352-f0db-47e8-9fe4-8dc85866d6d4.jsonl', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'ai-chat-history/raw/7d87dc7b-5675-47c2-8c56-44d889908727.jsonl', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'ai-chat-history/raw/c753e1e1-a1be-443e-b15f-28447829f029.jsonl', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'ai-chat-history/raw/subagents/agent-a08da7138c4442359.jsonl', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'ai-chat-history/raw/subagents/agent-a2e9bc03b6837f26b.jsonl', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'ai-chat-history/raw/subagents/agent-a5793dc4453f63785.jsonl', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'ai-chat-history/raw/subagents/agent-ae2e9083d099b7809.jsonl', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'ai-chat-history/raw/subagents/agent-ae31b65b93082f9b3.jsonl', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'ai-chat-history/transcripts/03-approaches-and-planning.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'ai-chat-history/transcripts/04-requirements-design-build.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'engineering-summary.md', LF will be replaced by CRLF the next time Git touches it
+b8e45e1 submission: the unedited AI chat history, and an engineering summary
+=== status ===
+(clean if nothing above)
+```
+
+</details>
+
+## Assistant · 2026-12-19T19:40:34.147Z
+
+<details><summary>thinking</summary>
+
+```
+
+```
+
+</details>
+
+## Assistant · 2026-12-19T19:40:34.946Z
+
+The CRLF warnings matter — they could change the raw history bytes on checkout. Verifying against a fresh clone:
+
+## Assistant · 2026-12-19T19:40:40.556Z
+
+<details><summary>tool call: <code>Bash</code></summary>
+
+```json
+{
+  "command": "mkdir -p \"$TEMP/fresh2\" && cd /d/tequity_project && git clone -q --branch 2026-12-19-two-way-sync . \"$TEMP/fresh2/repo\" && node -e \"\nconst fs=require('fs'),cp=require('crypto');\nconst h=f=>cp.createHash('sha256').update(fs.readFileSync(f)).digest('hex').slice(0,16);\nconst src='C:/Users/jeet6/.claude/projects/d--TeuityAssessment/7d87dc7b-5675-47c2-8c56-44d889908727.jsonl';\nconst clone=process.env.TEMP.replace(/\\\\\\\\/g,'/')+'/fresh2/repo/ai-chat-history/raw/7d87dc7b-5675-47c2-8c56-44d889908727.jsonl';\nconsole.log('original size :',fs.statSync(src).size);\nconsole.log('in clone size :',fs.statSync(clone).size);\nconsole.log(h(src)===h(clone)?'BYTE-IDENTICAL after checkout':'*** DIFFERS after checkout ***');\n\"",
+  "description": "Check whether checkout alters the raw history bytes"
+}
+```
+
+</details>
+
+<details><summary>tool result</summary>
+
+```
+original size : 11144400
+in clone size : 11150296
+*** DIFFERS after checkout ***
+```
+
+</details>
+
+## Assistant · 2026-12-19T19:40:50.525Z
+
+<details><summary>thinking</summary>
+
+```
+
+```
+
+</details>
+
+## Assistant · 2026-12-19T19:40:51.531Z
+
+Confirmed — a real blocker. Git's CRLF conversion adds 5,896 bytes on checkout, so the "byte-for-byte unedited" claim fails for anyone who clones. Fixing with `.gitattributes`:
+
+## Assistant · 2026-12-19T19:40:55.940Z
+
+<details><summary>tool call: <code>Bash</code></summary>
+
+```json
+{
+  "command": "cat > .gitattributes <<'EOF'\n# The exported AI chat history is the record. It must come out of a clone as\n# exactly the bytes the tool wrote: no line-ending conversion, ever.\nai-chat-history/raw/** -text\n*.jsonl -text\nEOF\ngit add .gitattributes && git commit -q -m \"keep the raw chat history byte-for-byte through a checkout\n\nGit's line-ending conversion was rewriting every LF to CRLF on checkout, so a\nfresh clone produced files 5,896 bytes larger than the originals. The brief\nasks for the chat history unedited, and a file the clone silently rewrites is\nnot that.\n\nMarking the raw export as non-text stops the conversion in both directions.\n\nCo-Authored-By: Claude Opus 5 <noreply@anthropic.com>\" && echo committed",
+  "description": "Add gitattributes to protect the raw history"
+}
+```
+
+</details>
+
+<details><summary>tool result</summary>
+
+```
+warning: in the working copy of '.gitattributes', LF will be replaced by CRLF the next time Git touches it
+committed
+```
+
+</details>
+
+## Assistant · 2026-12-19T19:41:06.431Z
+
+<details><summary>tool call: <code>Bash</code></summary>
+
+```json
+{
+  "command": "mkdir -p \"$TEMP/fresh3\" && cd /d/tequity_project && git clone -q --branch 2026-12-19-two-way-sync . \"$TEMP/fresh3/repo\" && node -e \"\nconst fs=require('fs'),cp=require('crypto'),p=require('path');\nconst h=f=>cp.createHash('sha256').update(fs.readFileSync(f)).digest('hex').slice(0,16);\nconst clone=process.env.TEMP.replace(/\\\\\\\\/g,'/')+'/fresh3/repo/ai-chat-history/raw/';\nconst srcs={\n '7d87dc7b-5675-47c2-8c56-44d889908727.jsonl':'C:/Users/jeet6/.claude/projects/d--TeuityAssessment/',\n 'c753e1e1-a1be-443e-b15f-28447829f029.jsonl':'C:/Users/jeet6/.claude/projects/d--TeuityAssessment/',\n '23392e7a-eca1-4022-9bab-31427ef3eada.jsonl':'C:/Users/jeet6/.claude/projects/d--TeuityAssessment/',\n};\nlet allok=true;\nfor(const [f,dir] of Object.entries(srcs)){\n const ok=h(dir+f)===h(clone+f); if(!ok)allok=false;\n console.log((ok?'IDENTICAL  ':'DIFFERS    ')+f.slice(0,8)+'  '+fs.statSync(clone+f).size+' bytes');\n}\nconsole.log(allok?'\\nRAW HISTORY SURVIVES A CLONE UNCHANGED':'\\nSTILL BROKEN');\n\"",
+  "description": "Verify the raw history now survives a clone unchanged"
+}
+```
+
+</details>
+
+<details><summary>tool result</summary>
+
+```
+IDENTICAL  7d87dc7b  11144400 bytes
+IDENTICAL  c753e1e1  8398655 bytes
+IDENTICAL  23392e7a  587185 bytes
+
+RAW HISTORY SURVIVES A CLONE UNCHANGED
+```
+
+</details>
+
+## Assistant · 2026-12-19T19:41:09.760Z
+
+Fixed and verified. Final run of everything from that clean clone:
+
+## Assistant · 2026-12-19T19:41:12.785Z
+
+<details><summary>tool call: <code>Bash</code></summary>
+
+```json
+{
+  "command": "cd \"$TEMP/fresh3/repo\" && echo \"=== npm install ===\"; npm install 2>&1 | tail -2; echo \"=== npm test ===\"; timeout 110 npm test > \"$TEMP/f3t.txt\" 2>&1; echo \"EXIT=$?\"; grep -E \"^ℹ (tests|pass|fail)\" \"$TEMP/f3t.txt\"; echo \"=== npm start ===\"; timeout 120 npm start > \"$TEMP/f3d.txt\" 2>&1; echo \"EXIT=$?\"; echo \"FAIL lines: $(grep -c FAIL \"$TEMP/f3d.txt\")\"; tail -1 \"$TEMP/f3d.txt\"; echo \"=== submitted files in clone ===\"; git ls-files | wc -l",
+  "description": "Full verification from the clean clone"
+}
+```
+
+</details>
+
+<details><summary>tool result</summary>
+
+```
+=== npm install ===
+
+found 0 vulnerabilities
+=== npm test ===
+EXIT=0
+ℹ tests 109
+ℹ pass 109
+ℹ fail 0
+=== npm start ===
+EXIT=0
+FAIL lines: 0
+All checks passed.
+=== submitted files in clone ===
+51
+Shell cwd was reset to d:\tequity_project
+```
+
+</details>
+
+## Assistant · 2026-12-19T19:41:33.629Z
+
+<details><summary>tool call: <code>Bash</code></summary>
+
+```json
+{
+  "command": "echo \"=== FINAL GIT STATE ===\"; git branch --show-current; echo \"commits: $(git log --oneline | wc -l)\"; echo \"status:\"; git status --short; echo \"(nothing above = clean)\"; echo; echo \"=== all 19 commits ===\"; git log --oneline",
+  "description": "Final git state"
+}
+```
+
+</details>
+
+<details><summary>tool result</summary>
+
+```
+=== FINAL GIT STATE ===
+2026-12-19-two-way-sync
+commits: 19
+status:
+(nothing above = clean)
+
+=== all 19 commits ===
+e0ed785 keep the raw chat history byte-for-byte through a checkout
+b8e45e1 submission: the unedited AI chat history, and an engineering summary
+628780a design: correct the drain figures in the self-check table
+f48e321 review fixes: one ordering bug, the brief's wire format, and five smaller holes
+ce8486f demo: one command that proves the graded rules, and the README
+3ac5093 sweep: fixed 24h window, approximate times, stated history limitation under test
+e43c54f inbound path: signed front door, store-then-ack, duplicate and out-of-order under test
+592238d worker: one version gate, safe creates, http classification and restart recovery
+ef0ab4f ratelimit: one shared budget for writes, retries and sweep reads
+6982cab portal: save and queue in one transaction, version bumped on every edit
+158e6dc fake salesforce: real http, real rate cap, second-rounded timestamps
+6dc2f99 inbound: one rule for every incoming change, with the loop rule under test
+9052691 state: per-field value, metadata and append-only history with old values
+d00a24a schema: six tables, with the queue key and salesforce_id uniqueness pinned by tests
+4cd8bde Implementation plan: 10 TDD tasks, no code yet
+ef5bdf4 Design rev 5: close remaining correctness gaps found in review
+3cb902b docs: design v4 - eight correctness and honesty fixes, architecture unchanged
+19a1bd5 docs: design v3 - correctness fixes after review, architecture unchanged
+908f1e9 chore: add Round 1 problem statement and requirements analysis
+```
+
+</details>
+
+## Assistant · 2026-12-19T19:41:43.339Z
+
+<details><summary>thinking</summary>
+
+```
+
+```
+
+</details>
+
+## Assistant · 2026-12-19T19:41:44.070Z
+
+One last accuracy problem: the summary's §9 says sixteen commits; there are now nineteen. Fixing it so it cannot go stale again:
+
+## Assistant · 2026-12-19T19:41:50.352Z
+
+<details><summary>tool call: <code>Bash</code></summary>
+
+```json
+{
+  "command": "node -e \"\nconst fs=require('fs');let t=fs.readFileSync('engineering-summary.md','utf8');\nconst a='Sixteen commits, in order, nothing squashed or rewritten. The five\\ndocumentation commits that come before the code are the record of the design\\nsettling down; the ten build commits are one per task; the last is the fix pass\\nfrom the final review.';\nconst b='Every commit is listed below, in order. Nothing was squashed or rewritten.\\n\\nThe five documentation commits at the bottom are the record of the design\\nsettling down before any code existed. The ten above them are one per build\\ntask. Above those sit the fix pass from the independent review, a correction to\\na stale figure in the design\\\\'s self-check table, this submission package, and\\nthe line-ending fix that keeps the raw chat history byte-for-byte through a\\nclone. One further commit adds this corrected summary.';\nif(t.split(a).length-1!==1){console.error('MISS');process.exit(1)}\nt=t.replace(a,b);\nconst oldlog=t.slice(t.indexOf('\\`\\`\\`\\nf48e321'),t.indexOf('908f1e9  chore: add Round 1 problem statement and requirements analysis')+len0());\nfunction len0(){return '908f1e9  chore: add Round 1 problem statement and requirements analysis'.length}\nfs.writeFileSync('engineering-summary.md',t);console.log('prose fixed')\n\"",
+  "description": "Update the commit-count prose"
+}
+```
+
+</details>
+
+<details><summary>tool result</summary>
+
+```
+prose fixed
+```
+
+</details>
+
+## Assistant · 2026-12-19T19:41:56.050Z
+
+<details><summary>tool call: <code>Bash</code></summary>
+
+```json
+{
+  "command": "node -e \"\nconst fs=require('fs');const cp=require('child_process');\nlet t=fs.readFileSync('engineering-summary.md','utf8');\nconst log=cp.execSync('git log --oneline',{encoding:'utf8'}).trim();\nconst start=t.indexOf('\\`\\`\\`\\nf48e321');\nconst end=t.indexOf('\\`\\`\\`',start+5);\nif(start<0||end<0){console.error('MISS');process.exit(1)}\nt=t.slice(0,start)+'\\`\\`\\`\\n'+log+'\\n'+t.slice(end);\nfs.writeFileSync('engineering-summary.md',t);\nconsole.log('log block replaced with',log.split('\\n').length,'commits');\n\" && tail -26 engineering-summary.md",
+  "description": "Replace the git log block with the real one"
+}
+```
+
+</details>
+
+<details><summary>tool result</summary>
+
+````
+log block replaced with 19 commits
+task. Above those sit the fix pass from the independent review, a correction to
+a stale figure in the design's self-check table, this submission package, and
+the line-ending fix that keeps the raw chat history byte-for-byte through a
+clone. One further commit adds this corrected summary.
+
+```
+e0ed785 keep the raw chat history byte-for-byte through a checkout
+b8e45e1 submission: the unedited AI chat history, and an engineering summary
+628780a design: correct the drain figures in the self-check table
+f48e321 review fixes: one ordering bug, the brief's wire format, and five smaller holes
+ce8486f demo: one command that proves the graded rules, and the README
+3ac5093 sweep: fixed 24h window, approximate times, stated history limitation under test
+e43c54f inbound path: signed front door, store-then-ack, duplicate and out-of-order under test
+592238d worker: one version gate, safe creates, http classification and restart recovery
+ef0ab4f ratelimit: one shared budget for writes, retries and sweep reads
+6982cab portal: save and queue in one transaction, version bumped on every edit
+158e6dc fake salesforce: real http, real rate cap, second-rounded timestamps
+6dc2f99 inbound: one rule for every incoming change, with the loop rule under test
+9052691 state: per-field value, metadata and append-only history with old values
+d00a24a schema: six tables, with the queue key and salesforce_id uniqueness pinned by tests
+4cd8bde Implementation plan: 10 TDD tasks, no code yet
+ef5bdf4 Design rev 5: close remaining correctness gaps found in review
+3cb902b docs: design v4 - eight correctness and honesty fixes, architecture unchanged
+19a1bd5 docs: design v3 - correctness fixes after review, architecture unchanged
+908f1e9 chore: add Round 1 problem statement and requirements analysis
+```
+````
+
+</details>
+
+## Assistant · 2026-12-19T19:42:01.428Z
+
+<details><summary>tool call: <code>Bash</code></summary>
+
+```json
+{
+  "command": "git add engineering-summary.md && git commit -q -m \"summary: the git history section, corrected\n\nIt still said sixteen commits and listed the history as it stood before the\ndocumentation correction and the submission package went in. Reworded so the\ncount is not a number that goes stale the moment another commit lands.\n\nCo-Authored-By: Claude Opus 5 <noreply@anthropic.com>\" && git status --short && echo \"clean\" && echo \"commits: $(git log --oneline | wc -l)\"",
+  "description": "Commit the summary correction"
+}
+```
+
+</details>
+
+<details><summary>tool result</summary>
+
+```
+warning: in the working copy of 'engineering-summary.md', LF will be replaced by CRLF the next time Git touches it
+clean
+commits: 20
+```
+
+</details>
+
+## Assistant · 2026-12-19T19:42:08.038Z
+
+<details><summary>tool call: <code>Bash</code></summary>
+
+```json
+{
+  "command": "mkdir -p \"$TEMP/final\" && cd /d/tequity_project && git clone -q --branch 2026-12-19-two-way-sync . \"$TEMP/final/repo\" && cd \"$TEMP/final/repo\" && npm install > /dev/null 2>&1; timeout 110 npm test > \"$TEMP/ft.txt\" 2>&1; T=$?; timeout 120 npm start > \"$TEMP/fd.txt\" 2>&1; D=$?; echo \"FROM A CLEAN CLONE OF THE SUBMISSION:\"; echo \"  npm test  exit=$T  $(grep -E '^ℹ (pass|fail)' \"$TEMP/ft.txt\" | tr '\\n' ' ')\"; echo \"  npm start exit=$D  $(tail -1 \"$TEMP/fd.txt\")  (FAIL lines: $(grep -c FAIL \"$TEMP/fd.txt\"))\"; echo \"  files: $(git ls-files | wc -l)\"; echo \"  commits: $(git log --oneline | wc -l)\"",
+  "description": "Final end-to-end verification from a clean clone"
+}
+```
+
+</details>
+
+<details><summary>tool result</summary>
+
+```
+FROM A CLEAN CLONE OF THE SUBMISSION:
+  npm test  exit=0  ℹ pass 109 ℹ fail 0 
+  npm start exit=0  All checks passed.  (FAIL lines: 0)
+  files: 51
+  commits: 20
+Shell cwd was reset to d:\tequity_project
+```
+
+</details>
+
+## Assistant · 2026-12-19T19:42:51.278Z
+
+Every check run fresh. Here are the real results.
+
+## Verdict: **READY FOR SUBMISSION**
+
+## What I ran, and what came back
+
+| Check | Command | Result |
+|---|---|---|
+| Test suite | `node --test tests/` | **109 pass, 0 fail**, exit 0 |
+| Test suite, clean clone | `npm test` | **109 pass, 0 fail**, exit 0 |
+| Demo, clean clone | `npm start` | **All checks passed**, exit 0, 0 FAIL lines |
+| Dependencies | `npm install` | 0 added, 0 vulnerabilities |
+| Node | `node --version` | v26.14.0 (project needs ≥24) |
+| Working tree | `git status --short` | **clean** |
+| History | `git log --oneline` | **20 commits**, nothing squashed or rewritten |
+| Secrets scan | 8 patterns over 50 files / 37 MB | **none found** |
+| Junk files | `.db`, `.log`, `.env`, `node_modules` in the commit | **none** |
+
+The demo ran from a **genuine fresh clone**, not this folder — clone, `npm install`, `npm test`, `npm start`. All green.
+
+## The 12 design sections
+
+All 12 are present, in the brief's exact order, with headings that match. I also checked the claims inside them rather than trusting the headings: §10 shows the minutes of arithmetic with the division written out, §11 has three numbers each with a "call someone when" threshold, §1 has 14 assumptions and 13 ranked questions, §12 has 11 items. The four graded rules each have a design section, a demo section and tests.
+
+## Blockers I found and fixed
+
+**1. The raw chat history did not survive a clone.** Git's line-ending conversion rewrote every LF to CRLF, making the files **5,896 bytes larger** than the originals. The brief asks for history that is unedited; a file the clone silently rewrites is not that. Fixed with `.gitattributes`, then re-verified by cloning and hashing — now byte-identical.
+
+**2. A stray `@types/node` devDependency** in `package.json` and `package-lock.json`, left by the review agent. Not needed (nothing runs `tsc`), and it would have made the "zero dependencies" claim false. Reverted; tests and demo re-run green after.
+
+**3. Appendix C of the design quoted stale figures** — 25/28/34 minutes for the outage drain, where §10's actual arithmetic says 27/30/36. A stale number in the "we checked ourselves" table is the worst place for one. Corrected.
+
+**4. The engineering summary said sixteen commits** and listed an out-of-date history. Rewritten so the count is not a number that goes stale. I also found two wrong test counts in it earlier and corrected those against the real files.
+
+## Remaining issues
+
+**One, and it is yours to decide.** The chat history contains four real email addresses across **three different identities**: `manish@logiciel.io` (45×, inserted automatically by the tool), `jeet6269@email.com` (10×, your git author), and `vijaysharma4940@gmail.com` / `nvijaysharma4940@gmail.com` (46× combined, from a message where you typed your name and email to set up git).
+
+I left them in, because the brief says do not clean the chats up. They are not credentials. But three different names going to a hiring company is worth a deliberate decision — and the commit is local, so dropping it is still easy if you want them out.
+
+**Not verified, and stated as such in the design:** the throughput and storage figures in §10 and §11 are arithmetic, not measurement. No load test was run; the brief puts that out of scope.
+
+**On your machine but not in the submission:** `.probe/` (a scratch file the review agent left — I was blocked from deleting it, so I gitignored it), `node_modules/`, `.superpowers/`. All three are ignored and none are committed. Delete `.probe/` yourself when convenient.
+
+## Files to submit — the branch `2026-12-19-two-way-sync`, 51 files
+
+| | |
+|---|---|
+| **Design** | `docs/superpowers/specs/2026-12-19-two-way-sync-design.md` (the main deliverable), `docs/01-requirements.md`, `docs/superpowers/plans/2026-12-19-two-way-sync.md` |
+| **Chat history** | `ai-chat-history/` — `raw/` (4 sessions + 10 sub-agent transcripts, byte-for-byte), `transcripts/` (readable), `README.md` |
+| **Summary** | `engineering-summary.md` |
+| **Code** | `src/` (9 files), `tests/` (10 files), `demo.ts`, `package.json`, `package-lock.json`, `README.md` |
+| **Brief** | `Round1-Problem Statement (2).html`, unedited |
+| **Config** | `.gitignore`, `.gitattributes` |
+
+What I skipped: I did not re-read all 37 MB of chat history line by line — I verified it by hashing against the source and counting messages, tool calls and tool results, which matched exactly. The one thing no check can close is that the current session's log cannot contain the exchange that produced it.
+
+## User · 2026-12-21T08:49:32.408Z
+
+Right now, we just want to write a decision.md file and design.md file that will show the approaches that we've used it in. 
+
+/superpowers:using-superpowers
+
+## Assistant · 2026-12-21T08:49:57.580Z
+
+<details><summary>thinking</summary>
+
+```
+
+```
+
+</details>
+
+## Assistant · 2026-12-21T08:49:57.923Z
+
+<details><summary>tool call: <code>Skill</code></summary>
+
+```json
+{
+  "skill": "superpowers:using-superpowers"
+}
+```
+
+</details>
+
+<details><summary>tool result</summary>
+
+```
+Launching skill: superpowers:using-superpowers
+```
+
+</details>
+
+## System note · 2026-12-21T08:49:58.209Z
+
+Base directory for this skill: C:\Users\jeet6\.claude\plugins\cache\anthropic-plugin-directory\superpowers\7.1.0-522986dabe61\skills\using-superpowers
+
+<SUBAGENT-STOP>
+If you were dispatched as a subagent to execute a specific task, ignore this skill.
+</SUBAGENT-STOP>
+
+<EXTREMELY-IMPORTANT>
+If you think there is even a 1% chance a skill might apply to what you are doing, you ABSOLUTELY MUST invoke the skill.
+
+IF A SKILL APPLIES TO YOUR TASK, YOU DO NOT HAVE A CHOICE. YOU MUST USE IT.
+
+This is not negotiable. You cannot rationalize your way out of this.
+</EXTREMELY-IMPORTANT>
+
+## The Rule
+
+**Invoke relevant or requested skills BEFORE any response or action** — including clarifying questions, exploring the codebase, or checking files. If it turns out wrong for the situation, you don't have to use it.
+
+**Before entering plan mode:** if you haven't already brainstormed, invoke the brainstorming skill first.
+
+Then announce "Using [skill] to [purpose]" and follow the skill exactly. If it has a checklist, create a todo per item.
+
+## Skill Priority
+
+When multiple skills apply, process skills come first — they set the approach, then implementation skills (frontend-design, etc.) carry it out. Brainstorming and systematic-debugging are Superpowers' most common process skills, but the rule holds for any of them.
+
+- "Let's build X" → superpowers:brainstorming first, then implementation skills.
+- "Fix this bug" → superpowers:systematic-debugging first, then domain skills.
+
+## Red Flags
+
+These thoughts mean STOP—you're rationalizing:
+
+| Thought | Reality |
+|---------|---------|
+| "This is just a simple question" | Questions are tasks. Check for skills. |
+| "I need more context first" | Skill check comes BEFORE clarifying questions. |
+| "Let me explore the codebase first" | Skills tell you HOW to explore. Check first. |
+| "I can check git/files quickly" | Files lack conversation context. Check for skills. |
+| "Let me gather information first" | Skills tell you HOW to gather information. |
+| "This doesn't need a formal skill" | If a skill exists, use it. |
+| "I remember this skill" | Skills evolve. Read current version. |
+| "This doesn't count as a task" | Action = task. Check for skills. |
+| "The skill is overkill" | Simple things become complex. Use it. |
+| "I'll just do this one thing first" | Check BEFORE doing anything. |
+| "This feels productive" | Undisciplined action wastes time. Skills prevent this. |
+| "I know what that means" | Knowing the concept ≠ using the skill. Invoke it. |
+
+## Platform Adaptation
+
+If your harness appears here, read its reference file for special instructions:
+
+- Claude Code: `references/claude-code-tools.md`
+- Codex: `references/codex-tools.md`
+- Pi: `references/pi-tools.md`
+- Antigravity: `references/antigravity-tools.md`
+- Hermes Agent: `references/hermes-tools.md`
+- Muse: `references/muse-tools.md`
+
+## User Instructions
+
+User instructions (CLAUDE.md, AGENTS.md, GEMINI.md, etc, direct requests) take precedence over skills, which in turn override default behavior. Only skip skill workflows or instructions when your human partner has explicitly told you to.
+
+
+## Assistant · 2026-12-21T08:50:02.865Z
+
+<details><summary>thinking</summary>
+
+```
+
+```
+
+</details>
+
+## Assistant · 2026-12-21T08:50:04.698Z
+
+Using superpowers:using-superpowers. One thing genuinely changes what I write, so let me settle it before producing a thousand lines of the wrong thing.
+
+There is already a 1,043-line design document at [docs/superpowers/specs/2026-12-19-two-way-sync-design.md](docs/superpowers/specs/2026-12-19-two-way-sync-design.md) covering the brief's 12 required sections, and its Appendix B already lists the approaches considered.
+
+## Assistant · 2026-12-21T08:50:21.736Z
+
+<details><summary>tool call: <code>AskUserQuestion</code></summary>
+
+```json
+{
+  "questions": [
+    {
+      "question": "There is already a full 1,043-line design document (the brief's 12 sections) plus an engineering-summary.md. What should the new design.md at the repo root be?",
+      "header": "design.md",
+      "multiSelect": false,
+      "options": [
+        {
+          "label": "Short overview that points into the full doc (Recommended)",
+          "description": "A 1-2 page design.md at the root: the problem, the architecture diagram, the conflict rule, the approaches chosen with their alternatives, and links into the full spec for each of the 12 sections. One source of truth stays the big doc. Nothing gets duplicated and nothing can go stale.",
+          "preview": "# Design\n\n## The problem in one page\n## Architecture (diagram)\n## The approaches we chose\n  | Area | Options | Chosen | Why |\n## The conflict rule (diagram)\n## Where the detail lives\n  §1 Assumptions  -> docs/.../design.md#1\n  §2 Systems      -> ...\n  ... all 12"
+        },
+        {
+          "label": "Move the full design doc to the root as design.md",
+          "description": "Relocate the existing 1,043-line document to design.md at the repo root, so a grader finds it immediately instead of three folders deep. Same content, better location. Updates every link that points at the old path.",
+          "preview": "design.md            <- the full 12-section\n                        design document, moved\ndocs/01-requirements.md\ndocs/superpowers/plans/...\n\n(all links in README.md,\n engineering-summary.md and\n ai-chat-history updated)"
+        },
+        {
+          "label": "A new design.md about how we worked",
+          "description": "Not the system design — the design of the process: brainstorm, requirements, 14 questions, 5 review rounds, TDD plan, build, independent review. The methodology, with diagrams.",
+          "preview": "# Design of the approach\n\n## How the work was shaped\n  Brainstorm -> Requirements\n  -> 14 questions -> Design v1..v5\n  -> Plan -> TDD build -> Review\n\n## Why this order\n## What each stage caught"
+        }
+      ]
+    },
+    {
+      "question": "And decision.md — which decisions should it record?",
+      "header": "decision.md",
+      "multiSelect": false,
+      "options": [
+        {
+          "label": "Every significant decision, ADR-style (Recommended)",
+          "description": "One table/entry per decision: what was decided, the options considered, why this one won, and what it costs if the assumption behind it is wrong. Covers architecture, data model, conflict rule, rate limiting, recovery, plus the 14 clarifying-question answers and the review rulings. All of it already exists in the repo, scattered — this gathers it.",
+          "preview": "# Decision record\n\n## D1 Per-field, not per-record conflicts\n  Options | Chosen | Why | Cost if wrong\n## D2 Two services, Postgres boundary\n## D3 Durable queue, not in-memory\n...\n## Decisions taken during the build\n## Decisions taken after review"
+        },
+        {
+          "label": "Only the big architecture decisions",
+          "description": "Six to eight entries covering the structural choices only: per-field conflicts, two services, durable queue, shared rate budget, fixed sweep window, append-only history. Short and sharp.",
+          "preview": "# Key decisions\n\n6-8 entries, one short\nsection each:\n  Context\n  Options\n  Decision\n  Consequences"
+        }
+      ]
+    }
+  ]
+}
+```
+
+</details>
+
+<details><summary>tool result</summary>
+
+```
+Your questions have been answered: "There is already a full 1,043-line design document (the brief's 12 sections) plus an engineering-summary.md. What should the new design.md at the repo root be?"="Short overview that points into the full doc (Recommended)", "And decision.md — which decisions should it record?"="Every significant decision, ADR-style (Recommended)". You can now continue with these answers in mind.
+```
+
+</details>
+
+## Assistant · 2026-12-21T08:50:42.272Z
+
+<details><summary>thinking</summary>
+
+```
+
+```
+
+</details>
+
+## Assistant · 2026-12-21T08:50:42.994Z
+
+Reading the source material so both files quote the real decisions rather than my memory of them.
+
+## Assistant · 2026-12-21T08:50:44.225Z
+
+<details><summary>tool call: <code>Bash</code></summary>
+
+```json
+{
+  "command": "sed -n '/^## Appendix B/,/^## Appendix C/p' docs/superpowers/specs/2026-12-19-two-way-sync-design.md",
+  "description": "Read the approaches-considered appendix"
+}
+```
+
+</details>
+
+<details><summary>tool result (error)</summary>
+
+```
+PreToolUse:Bash hook error: [Fact-Forcing Gate]
+
+Before the first Bash command this session, present these facts:
+
+1. The current user request in one sentence
+2. What this specific command verifies or produces
+
+Present the facts, then retry the same operation.
+```
+
+</details>
+
+## Assistant · 2026-12-21T08:50:47.864Z
+
+1. **Current request:** write `decision.md` (an ADR-style record of every significant decision, with options and cost-if-wrong) and `design.md` (a short root-level overview that links into the full design doc) showing the approaches used.
+2. **What this command produces:** the text of Appendix B, "Approaches considered", from the existing design document, so both new files quote the real recorded alternatives rather than my recollection.
+
+## Assistant · 2026-12-21T08:50:49.008Z
+
+<details><summary>tool call: <code>Bash</code></summary>
+
+```json
+{
+  "command": "sed -n '/^## Appendix B/,/^## Appendix C/p' docs/superpowers/specs/2026-12-19-two-way-sync-design.md",
+  "description": "Read the approaches-considered appendix"
+}
+```
+
+</details>
+
+<details><summary>tool result</summary>
+
+```
+## Appendix B — Approaches considered
+
+| Decision | Chosen | Also considered | Why not |
+|---|---|---|---|
+| Conflict resolution | Newest wins, per field | Field ownership | Would refuse edits the brief explicitly allows |
+| | | Salesforce always wins | Contradicts the brief's own story — the finance city correction would never stick |
+| Loop prevention | Inbound never queues outbound | Remember-and-suppress for N seconds | Timing-based; no N is right in both directions |
+| Service shape | Two services, Postgres boundary | One service | Opposite latency needs; a webhook burst would starve the worker |
+| | | Two services + message broker | Brief requires Node.js alone |
+| Queue granularity | One row per record, no value stored | One row per field, value stored | Tripled the API calls and could send a value a newer edit had replaced |
+| Queue uniqueness | `PRIMARY KEY (record_type, record_id)` | Partial unique index on `status='pending'` | Allowed a second row beside a blocked one — two rows racing to send the same record |
+| Echoes during the send | A queue row locks its fields | Remember every value sent, with a time window | No window length is right in both directions; the lock expires exactly when it should |
+| Echoes after the send | The last five values sent, per field | One value only; or a log with expiry | One value is not enough: Salesforce can apply our first write after the user has saved a second, and a single column has moved on by the time that echo lands. A bounded list has nothing to expire. Costs a rare false positive that the sweep repairs |
+| Ordering a whole-record payload | Do not order on it at all | Compare its record-level time to field times | A record-level time is an upper bound, so the comparison is unsound. "Salesforce differs from what we gave it" is a fact we can use instead |
+| A change that loses | History row with `outcome='superseded'` | Discard it silently | The brief counts a dropped earlier value as losing a change |
+| Whole-record timestamps | Stored, but flagged `time_is_approximate` | Treated as the field's own time | A record-level time is an upper bound, not a fact; untagged, a guess outranks a known time later |
+| Recovery position | Fixed 24-hour rolling window | Advancing watermark | A table, an advancement rule, a metric, and a gap bug — all for no benefit, since over-fetching is free |
+| Create safety | Our id as Salesforce's unique reference | Search before create | Extra calls, a genuine race, and guessing what counts as a match |
+| Webhook acknowledgement | Store raw, reply, process after | Process fully, then reply | Slow replies, timeouts, and no raw message to replay after a bug |
+| Front-door staleness check | None | Reject messages older than N minutes | Discards legitimate delayed webhooks — which the brief guarantees — and prevents nothing the duplicate rule does not already prevent |
+| Ordering signal | `occurredAt` per field | Salesforce version number | Not offered by the brief; swapping later is small and local |
+| | | Arrival order | This *is* the out-of-order bug |
+| Clock drift | Monitor the symptom (near-miss rejections) | Measure skew from `occurredAt` vs receive time | Mixes clock difference with network and queuing delay; the number would be meaningless |
+
+---
+
+## Appendix C — Checked against the brief's required outline
+```
+
+</details>
+
+## Assistant · 2026-12-21T08:50:56.028Z
+
+<details><summary>thinking</summary>
+
+```
+
+```
+
+</details>
+
+## Assistant · 2026-12-21T08:50:57.171Z
+
+<details><summary>tool call: <code>Bash</code></summary>
+
+```json
+{
+  "command": "sed -n '14,35p' docs/superpowers/specs/2026-12-19-two-way-sync-design.md | cut -c1-230",
+  "description": "Read the assumptions table"
+}
+```
+
+</details>
+
+<details><summary>tool result</summary>
+
+```
+Every assumption is written with one line on what changes if the answer goes the other way.
+
+### Assumptions
+
+| # | Assumption | If it is wrong |
+|---|---|---|
+| A-1 | **Peak edit rate is 10 saves/second across both systems**, roughly half originating in the portal (5/sec). A quiet hour is about 1/second. Reasoned from people: edits come from humans in forms, a busy person saves about on
+| A-2 | **A webhook carries only the changed fields**, matching the brief's sample. | §5 contains an explicit rule for the whole-record case, so this is handled rather than hoped. The cost is that whole-record payloads cannot tel
+| A-3 | **Salesforce can be asked for records changed since a given time.** The brief does not give us this API, so it is marked as an assumption, as the brief invites. | Without it, changes made during the 6-hour outage are gone 
+| A-3b | **That query returns whole records with one record-level change time and one actor**, not per-field history. We assume the pessimistic shape, because no bulk "changed since" read we know of returns per-field metadata. | I
+| A-3c | **A bulk read returns about 200 records per call.** Two headline numbers depend on this (§10, §12), so it gets its own line rather than hiding inside A-3. | At 50/call the alignment figure in §12 roughly quadruples. At
+| A-4 | **`occurredAt` is close enough to the real edit time** to order events within a record. | If it is the delivery time rather than the edit time, two edits seconds apart could be ordered wrongly. Fix: compare a Salesforce ve
+| A-5 | **For a portal edit, the time is the database clock at save and the actor is the logged-in session user.** The sample's `editedBy` is treated as a hint, never trusted. | If the client wants the time the form was *opened* (
+| A-6 | **Salesforce accepts a unique reference supplied by us on create**, and tells us the record's id when we retry a create that already succeeded. | Without it we must search Salesforce before each retry: more API calls, a ge
+| A-7 | **Webhooks are signed.** | If only a shared secret is available, we fall back to that plus a network allow-list. Weaker, workable. |
+| A-8 | **`owner` identifies a person by email address**, matching how the brief identifies people in both sample payloads (`changedBy`, `editedBy`). | If `owner` is an opaque Salesforce user id, we need a user mapping table, a ru
+| A-9 | **The two systems are already roughly aligned**, or alignment is a separate project. | Full alignment of 5M records is about 21 minutes of throttled work (§12) and needs no new component, but the *first-alignment conflict
+| A-10 | **Deletes genuinely do not happen**, per the brief. | Deletes reopen the whole conflict model: is a delete a field change? does a later update resurrect the record? Out of scope. |
+| A-11 | **Two portal users editing the same field is resolved inside the portal**: last save wins, loser kept in history, no warning shown. | A warning is a screen, which the brief puts out of scope. It changes the save flow, not
+| A-12 | **The 10-minute walkthrough is live on the call.** The covering email lists three deliverables (design doc, chat history, git repo); the brief adds a walkthrough under "What to submit" and says *"We will stop you at 10 mi
+
+### Questions I would ask before locking this
+```
+
+</details>
+
+## Assistant · 2026-12-21T08:51:00.527Z
+
+I have the real material. Writing both files.
+
+## Assistant · 2026-12-21T08:51:55.068Z
+
+<details><summary>tool call: <code>Bash</code></summary>
+
+```json
+{
+  "command": "cat > decision.md <<'MD'\n# Decision record\n\nEvery significant decision behind this submission, with the options that were\non the table, the one chosen, and **what it costs if the reasoning turns out to\nbe wrong**.\n\nThis is a gathering, not a new argument. The reasoning lives in\n[the design document](docs/superpowers/specs/2026-12-19-two-way-sync-design.md);\nthis file puts the decisions in one place so they can be read without reading\nall of it.\n\nDecisions are grouped by when they were taken: before the design was locked,\nduring the build, and after the independent review.\n\n---\n\n## A. Decisions that shaped the architecture\n\n### D1 — Conflicts are settled per field, not per record\n\n| | |\n|---|---|\n| **Chosen** | Newest wins, **per field** |\n| **Also considered** | Field ownership (each side owns certain fields); Salesforce always wins |\n| **Why** | Field ownership would refuse edits the brief explicitly allows. \"Salesforce always wins\" contradicts the brief's own story — the finance user's city correction would never stick. |\n| **Cost if wrong** | None available. This one is forced: a record-level rule fails the worked example printed in the brief. |\n\nThis is the decision everything else is built on. A clock per field, a history\nrow per field, and six tables instead of two all follow from it.\n\n### D2 — Two services, with PostgreSQL as the boundary\n\n| | |\n|---|---|\n| **Chosen** | Two services that never call each other; everything between them crosses as rows in two tables |\n| **Also considered** | One service; two services plus a message broker |\n| **Why** | The two halves have opposite latency needs — a webhook burst would starve the outbound worker inside one process. A broker is ruled out: the brief requires Node.js alone. |\n| **Cost if wrong** | Two processes to run and watch instead of one. If the edit rate turned out far lower than A-1 assumes, one service would have been simpler. |\n\n### D3 — The outbound queue lives in the database, not in memory\n\n| | |\n|---|---|\n| **Chosen** | A durable table, claimed with a version check |\n| **Also considered** | An in-process queue |\n| **Why** | A process restart during the six-hour outage must not lose work that is already owed. The brief makes restart-during-outage a graded scenario. |\n| **Cost if wrong** | A claim-and-version protocol instead of a few lines of array handling, and a database write on every save. |\n\n### D4 — One row per record in the queue, with no value stored\n\n| | |\n|---|---|\n| **Chosen** | `PRIMARY KEY (record_type, record_id)`, field **names** pending, values read at send time |\n| **Also considered** | One row per field, with the value stored |\n| **Why** | Per-field rows tripled the API calls, and a stored value could be sent after a newer edit had already replaced it. |\n| **Cost if wrong** | Several fields of one record always go in one call, so one permanently-failing field parks the whole record. |\n\n### D5 — The queue's uniqueness is a primary key, not a partial index\n\n| | |\n|---|---|\n| **Chosen** | `PRIMARY KEY (record_type, record_id)` |\n| **Also considered** | A partial unique index on `status = 'pending'` |\n| **Why** | The partial index allowed a second row to exist beside a blocked one — two rows racing to send the same record. |\n| **Cost if wrong** | A parked row blocks new edits to that record from getting their own row; they merge into the parked one instead. |\n\n### D6 — One shared rate budget for writes, retries **and** sweep reads\n\n| | |\n|---|---|\n| **Chosen** | A single limiter every outgoing call passes through |\n| **Also considered** | Counting only first attempts |\n| **Why** | A limiter that does not count retries breaks the brief's 100/second cap silently, which is the worst way to break it. |\n| **Cost if wrong** | Lower effective write throughput — about 72.8 writes/second after the sweep takes its 7.2. |\n\n### D7 — Recovery uses a fixed 24-hour window, not a watermark\n\n| | |\n|---|---|\n| **Chosen** | Every 15 minutes, ask for everything changed in the last 24 hours |\n| **Also considered** | An advancing watermark remembering where we got to |\n| **Why** | A watermark adds a table, an advancement rule, a metric and a gap bug — and a watermark lost in the same outage recovers nothing. Over-fetching is free here. |\n| **Cost if wrong** | Re-reading data we already have, forever: 7.2 requests/second, about 9% of the cap, plus roughly 5,800 database lookups a second for five minutes in every fifteen. That last figure is **unmeasured**. |\n\n### D8 — A change that loses a conflict is still written down\n\n| | |\n|---|---|\n| **Chosen** | Append-only history, with `outcome` of `applied` or `superseded` |\n| **Also considered** | Discarding the loser silently |\n| **Why** | The brief says plainly that dropping that history counts as losing a change. |\n| **Cost if wrong** | About 315 million rows and 95 GB a year. Budgeted in §4, with monthly partitioning named as the next step. |\n\n### D9 — The loop is stopped by structure, not by a timer\n\n| | |\n|---|---|\n| **Chosen** | The inbound path physically cannot write to the outbound queue |\n| **Also considered** | Remember what we sent and suppress it for N seconds |\n| **Why** | Any N is wrong in one direction or the other. A rule enforced by the shape of the code cannot be forgotten. |\n| **Cost if wrong** | None found. This is the cheapest decision in the document. |\n\n### D10 — Our own id is the unique reference on create\n\n| | |\n|---|---|\n| **Chosen** | Supply our record id as Salesforce's unique reference (A-6) |\n| **Also considered** | Search Salesforce before every create |\n| **Why** | Searching costs extra calls, introduces a genuine race, and requires guessing what counts as a match. |\n| **Cost if wrong** | **High, and it is the second most important question for the client.** Without it, a create retried after a timeout can make two records. |\n\n### D11 — Store the webhook, reply, then process\n\n| | |\n|---|---|\n| **Chosen** | Write the raw body to disk, answer `200`, apply it later |\n| **Also considered** | Apply it fully, then reply |\n| **Why** | Processing first means slow replies and timeouts, and leaves no raw message to replay after a bug is found. |\n| **Cost if wrong** | The portal can serve a value that is a few seconds stale. §11 watches exactly that gap. |\n\n### D12 — No staleness check at the front door\n\n| | |\n|---|---|\n| **Chosen** | Accept a webhook however old it is |\n| **Also considered** | Reject messages older than N minutes |\n| **Why** | It would discard legitimate delayed webhooks, which the brief **guarantees** happen, and prevents nothing the duplicate rule does not already prevent. |\n| **Cost if wrong** | A very old replayed message is accepted and then correctly judged stale by the conflict rule. No harm. |\n\n### D13 — A whole-record time is never compared against a field time\n\n| | |\n|---|---|\n| **Chosen** | Store it flagged `time_is_approximate`; never order on it |\n| **Also considered** | Treat it as the field's own time |\n| **Why** | A record-level time is an **upper bound**, not a fact. Untagged, a guess outranks a known time later. |\n| **Cost if wrong** | Sweep-recovered values apply without a time comparison, so a sweep can briefly overwrite a value it should not. Self-healing within one interval. |\n\n### D14 — Clock drift is monitored by its symptom\n\n| | |\n|---|---|\n| **Chosen** | Watch near-miss stale rejections (under 5 seconds) |\n| **Also considered** | Measure skew as `occurredAt` minus receive time |\n| **Why** | That subtraction mixes clock difference with network delay and Salesforce's own queuing. The number would be meaningless. |\n| **Cost if wrong** | We see drift only once it starts causing rejections, not before. |\n\n---\n\n## B. Decisions taken during the build\n\n### D15 — Remember the last **five** values sent per field, not one\n\nFound by a test, before the code it tested existed.\n\n| | |\n|---|---|\n| **The failure** | Save Noida → sent. Save Mumbai → sent, and the single column now says \"Mumbai\". Salesforce applies Noida late and stamps the echo **after** Mumbai's save. The column has moved on, the echo is not recognised, and **Mumbai is silently reverted**. |\n| **Chosen** | A bounded list of the last five values sent per field |\n| **Also considered** | One value only; a log with a time-based expiry |\n| **Why** | One value is demonstrably not enough. A bounded list has nothing to expire, so no window length has to be guessed. |\n| **Cost if wrong** | A rare false positive — a genuine Salesforce change that happens to restore a value we sent recently is ignored. The sweep repairs it. |\n\nThe design document was updated in fourteen places to match.\n\n### D16 — `applyChange` throws when the record row is missing\n\n| | |\n|---|---|\n| **Chosen** | Creating rows belongs to `resolveRecordId`; `applyChange` refuses |\n| **Also considered** | Let `applyChange` create the row silently |\n| **Why** | Silent creation would hide a missing-resolve bug — exactly the duplicate-record bug the review later found in a different form. |\n| **Cost if wrong** | A little more setup in each test. No production behaviour depends on it. |\n\n---\n\n## C. Decisions taken after the independent review\n\nA fresh reviewer, given the whole branch and no memory of writing it, returned\n**one Critical, three Important and six Minor** findings.\n\n### D17 — Re-grade four Minor findings upward, on effect\n\n| | |\n|---|---|\n| **Chosen** | Grade by what a person actually gets, not by whether the spec named the input |\n| **Why** | A reviewer who marks something Minor because the specification was silent has graded the specification, not the effect. |\n| **The four** | A silent merge of two Salesforce records; a permanently stranded record; a genuine webhook lost behind a `401`; a demo that narrated something it did not do. |\n| **Cost if wrong** | Four fixes and four tests that a stricter reading would have deferred. |\n\n**Eight findings were fixed, each with a test that failed first. Two were\ndeferred**, and are written down rather than forgotten:\n\n| Deferred | Why it is acceptable |\n|---|---|\n| The sweep's \"unlocked\" check is true at read time, not apply time, so a portal save landing between the two can be reverted | Self-healing on the next sweep; bounded at one interval |\n| `claimed_at` is written but never read, so it does not stop two overlapping workers claiming one row | The README already discloses that the demo runs one worker |\n\n### D18 — Accept both wire formats at the door\n\n| | |\n|---|---|\n| **The finding** | The brief's own sample webhook uses `objectType` and `changedFields`. Our endpoint required `recordType` and `fields`, and answered **`400`** to the brief's own payload. |\n| **Chosen** | One `normalizeEvent` at the door accepts either spelling and turns it into one shape |\n| **Also considered** | Migrate every test and the fake to the brief's names |\n| **Why** | The brief's shape is now accepted and tested, which is what matters; the alias costs one small function. |\n| **Cost if wrong** | One alias path to explain on the call. |\n\n### D19 — Keep the raw chat history byte-for-byte\n\n| | |\n|---|---|\n| **The finding** | Git's line-ending conversion rewrote every LF to CRLF on checkout, making the exported history **5,896 bytes larger** than the original. |\n| **Chosen** | `.gitattributes` marks the raw export non-text |\n| **Why** | The brief asks for history that is unedited. A file the clone silently rewrites is not that. |\n| **Verified** | Cloned and hashed: byte-identical. |\n\n---\n\n## D. Decisions that were the client's to make, not ours\n\nThirteen questions are ranked in §1 of the design by how much the answer would\nchange the design. These are **not** decided here, on purpose:\n\n| Question | Why we did not decide it |\n|---|---|\n| Can Salesforce be asked what changed in a time range? (A-3) | The whole recovery path rests on it. Without it there is no recovery short of reading all 5M records. **The most important question.** |\n| Does a repeat create return the existing record's id? (A-6) | The only thing that makes a retried create safe |\n| On first alignment of 5M records, which side wins? | Not an engineering decision |\n| Is `owner` an email or a user account? (A-8) | The difference is a whole subsystem, and we will not invent one on a guess |\n| How long must history be kept? | May be a legal decision |\n\nEach one carries a line in §1 saying what changes if the answer goes the other\nway. None of them were guessed silently.\nMD\nwc -l decision.md",
+  "description": "Write the decision record"
+}
+```
+
+</details>
+
+<details><summary>tool result</summary>
+
+```
+234 decision.md
+```
+
+</details>
+
+## Assistant · 2026-12-21T08:52:30.946Z
+
+<details><summary>tool call: <code>Bash</code></summary>
+
+````json
+{
+  "command": "cat > design.md <<'MD'\n# Design — two-way sync, Salesforce ↔ Tequity portal\n\nA short overview of the approach. **The full design document, written to the\nbrief's required 12-section outline, is\n[docs/superpowers/specs/2026-12-19-two-way-sync-design.md](docs/superpowers/specs/2026-12-19-two-way-sync-design.md)**\n— that is the deliverable. This page is the map.\n\nThe decisions behind it, with the alternatives and the cost of being wrong, are\nin [decision.md](decision.md).\n\n---\n\n## The problem, in one page\n\nNine fields across two record types are edited in two places: Salesforce, which\nwe cannot change, and a portal we built. Five million records. Either side can\nchange anything at any time, and both changes must survive.\n\nThree sentences in the brief decide the whole design:\n\n| The brief says | It forces |\n|---|---|\n| Two people edit **different fields** of the same record at the same moment, and both edits must survive | Conflicts are settled **per field**. A record-level rule fails the brief's own worked example. |\n| \"Dropping that history counts as losing a change\" | History is append-only. A change that **loses** a conflict is still written down, with its real author. |\n| Webhooks may arrive twice, out of order, or — during an outage — never | Idempotency, ordering by a stamped time rather than arrival, and a recovery path that does not rely on webhooks at all. |\n\n---\n\n## Architecture\n\n```mermaid\nflowchart LR\n    SF[Salesforce<br/>we cannot change it] -->|signed webhook| IN[Inbound service]\n    IN -->|store raw, then apply| DB[(PostgreSQL)]\n    PORTAL[Portal save] --> DB\n    DB --> OUT[Outbound worker]\n    OUT -->|record API<br/>rate limited| SF\n    DB -.->|reconciliation sweep<br/>every 15 min| SF\n```\n\nTwo services. They never call each other. Everything between them crosses as\nrows in two tables.\n\n**The structural decision that matters:** the inbound path cannot write to the\noutbound queue. That is what stops an infinite loop — not a flag someone has to\nremember to check, but the shape of the code. A change arriving from Salesforce\nhas no route back to Salesforce.\n\n---\n\n## The conflict rule\n\nEvery incoming change — webhook or sweep — goes through one rule. The order of\nthe steps **is** the design; they are not independent.\n\n```mermaid\nflowchart TD\n    S[Incoming field change] --> S1{Same value<br/>we already hold?}\n    S1 -->|yes| R1[Move the clock forward<br/>if newer and precise]\n    S1 -->|no| S2{Field locked by<br/>a queued edit?}\n    S2 -->|yes| R2[Reject, write to history]\n    S2 -->|no| S3{A value we<br/>sent recently?}\n    S3 -->|yes| R3[Late echo.<br/>Reject, write to history]\n    S3 -->|no| S4{Newer than<br/>what we hold?}\n    S4 -->|yes| R4[Apply]\n    S4 -->|no| R5[Stale.<br/>Reject, write to history]\n```\n\nEvery rejection writes a history row. That is the brief's requirement that\nlosing a conflict is not the same as never having happened.\n\n---\n\n## The approaches we chose, and what we turned down\n\nThe full table of alternatives is Appendix B of the design document. The ones\nthat shaped the most code:\n\n| Area | Chosen | Also considered | Why not |\n|---|---|---|---|\n| Conflict resolution | Newest wins, **per field** | Field ownership; Salesforce always wins | Both refuse edits the brief explicitly allows |\n| Loop prevention | Inbound structurally cannot enqueue | Remember-and-suppress for N seconds | No N is right in both directions |\n| Service shape | Two services, Postgres boundary | One service; two plus a broker | Opposite latency needs; a broker breaks \"Node.js alone\" |\n| Queue granularity | One row per record, value read at send time | One row per field, value stored | Tripled the calls, and could send a value a newer edit replaced |\n| Echo detection | The last **five** values sent, per field | One value; a log with expiry | One value is demonstrably not enough — see [D15](decision.md#d15--remember-the-last-five-values-sent-per-field-not-one) |\n| Recovery position | Fixed 24-hour rolling window | An advancing watermark | A watermark lost in the same outage recovers nothing |\n| Create safety | Our id as Salesforce's unique reference | Search before create | Extra calls, a real race, and guessing what counts as a match |\n| Whole-record times | Stored, flagged approximate, never ordered on | Treated as the field's own time | A record-level time is an upper bound, not a fact |\n\n---\n\n## What is guaranteed, and what is not\n\nThe design separates these deliberately, because the brief's hardest parts rest\non capabilities nobody has confirmed.\n\n**Guaranteed by the code:** per-field conflict resolution, idempotent webhooks,\ncorrect ordering of out-of-order events, loop prevention, durability across a\nrestart, and the rate cap including retries.\n\n**Depends on an unconfirmed Salesforce capability:** outage recovery (A-3 — the\n\"changed since\" query), safe create retries (A-6 — a unique reference we\nsupply), and webhook authentication (A-7). Each is listed with what breaks if\nit is false, in §1 of the design and in the [README](README.md).\n\n**Not measured at all:** the throughput and storage figures in §10 and §11 are\narithmetic from stated assumptions. No load test was run — the brief puts that\nout of scope, and the design says the numbers are unmeasured rather than\nimplying otherwise.\n\n---\n\n## Where the detail lives\n\nEvery section the brief asked for, in the full design document:\n\n| Brief's section | Covers |\n|---|---|\n| §1 Assumptions and questions | 14 assumptions, 13 ranked questions, each with \"if wrong\" |\n| §2 Systems and interfaces | Three parties, the boundary, both wire formats |\n| §3 Subproblems in build order | 8 steps; no component added without a subproblem needing it |\n| §4 The data we store | Six tables, each justified |\n| §5 Inbound path | Front door, processor, the whole-record rule, failure handling |\n| §6 Outbound path | Save transaction, worker, rate limit, retry classification, version check |\n| §7 Both sides change one record | The rule, the tie-break, a convergence proof **and its limits** |\n| §8 Duplicates and out-of-order | Primary key; per-field time comparison |\n| §9 The loop rule | Structural, no timers |\n| §10 The 6-hour outage | What is on disk, the drain, **27 / 30 / 36 minutes with the division shown** |\n| §11 Three numbers to watch | Each with the value at which someone gets called |\n| §12 What we are leaving out | 11 items, with reasons and costs |\n\nSupporting documents:\n\n| File | What it is |\n|---|---|\n| [decision.md](decision.md) | Every decision, its alternatives, and the cost if wrong |\n| [docs/01-requirements.md](docs/01-requirements.md) | The requirements analysis the design was built from |\n| [docs/superpowers/plans/2026-12-19-two-way-sync.md](docs/superpowers/plans/2026-12-19-two-way-sync.md) | The 10-task TDD implementation plan |\n| [engineering-summary.md](engineering-summary.md) | How the work was actually done, and what was verified |\n| [README.md](README.md) | How to run the demo, and how it differs from this design |\n| [ai-chat-history/](ai-chat-history/) | Every AI conversation behind the work, unedited |\n\n---\n\n## The demo\n\nThe design describes PostgreSQL. The demo uses `node:sqlite` — same tables,\nsame keys, same constraints — so it runs with `npm start` and no dependencies\nat all. Every difference between the two is tabled in the\n[README](README.md#known-differences-between-the-demo-and-the-design) rather\nthan left to be discovered.\nMD\nwc -l design.md",
+  "description": "Write the design overview"
+}
+````
+
+</details>
+
+<details><summary>tool result</summary>
+
+```
+151 design.md
+```
+
+</details>
+
+## Assistant · 2026-12-21T08:52:34.154Z
+
+Now verifying every link and claim in both files actually resolves — including the cross-file anchor.
+
+## Assistant · 2026-12-21T08:52:39.425Z
+
+<details><summary>tool call: <code>Bash</code></summary>
+
+```json
+{
+  "command": "node -e \"\nconst fs=require('fs');\nlet bad=0;\nfor(const f of ['design.md','decision.md']){\n  const t=fs.readFileSync(f,'utf8');\n  for(const m of t.matchAll(/\\]\\(([^)#]*)(#[^)]*)?\\)/g)){\n    const p=m[1], anchor=m[2];\n    if(/^https?:/.test(p)) continue;\n    const target=p||f;\n    if(!fs.existsSync(target)){console.log('BROKEN PATH  '+f+' -> '+p);bad++;continue}\n    if(anchor){\n      const body=fs.readFileSync(target,'utf8');\n      const slug=anchor.slice(1);\n      const heads=[...body.matchAll(/^#{1,6} (.+)$/gm)].map(h=>h[1].toLowerCase().replace(/[^a-z0-9 -]/g,'').trim().replace(/ +/g,'-'));\n      if(!heads.includes(slug)){console.log('BROKEN ANCHOR '+f+' -> '+p+anchor);bad++}\n    }\n  }\n}\nconsole.log(bad?bad+' broken':'all links and anchors in design.md and decision.md resolve');\n\"",
+  "description": "Validate all links and anchors in the new files"
+}
+```
+
+</details>
+
+<details><summary>tool result</summary>
+
+```
+BROKEN ANCHOR design.md -> decision.md#d15--remember-the-last-five-values-sent-per-field-not-one
+1 broken
+```
+
+</details>
+
+## Assistant · 2026-12-21T08:52:45.122Z
+
+<details><summary>tool call: <code>Bash</code></summary>
+
+```json
+{
+  "command": "node -e \"\nconst fs=require('fs');\nconst body=fs.readFileSync('decision.md','utf8');\nconst h=[...body.matchAll(/^### (D15.+)$/gm)][0][1];\nconst slug=h.toLowerCase().replace(/[^a-z0-9 -]/g,'').trim().replace(/ +/g,'-');\nconsole.log('heading:',h);\nconsole.log('real slug:',slug);\nlet t=fs.readFileSync('design.md','utf8');\nt=t.replace('decision.md#d15--remember-the-last-five-values-sent-per-field-not-one','decision.md#'+slug);\nfs.writeFileSync('design.md',t);\nconsole.log('fixed');\n\"",
+  "description": "Correct the anchor slug"
+}
+```
+
+</details>
+
+<details><summary>tool result</summary>
+
+```
+heading: D15 — Remember the last **five** values sent per field, not one
+real slug: d15-remember-the-last-five-values-sent-per-field-not-one
+fixed
+```
+
+</details>
+
+## Assistant · 2026-12-21T08:52:55.609Z
+
+<details><summary>tool call: <code>Bash</code></summary>
+
+```json
+{
+  "command": "node -e \"\nconst fs=require('fs');\nlet bad=0;\nfor(const f of ['design.md','decision.md','README.md','engineering-summary.md']){\n  const t=fs.readFileSync(f,'utf8');\n  for(const m of t.matchAll(/\\]\\(([^)#]*)(#[^)]*)?\\)/g)){\n    const p=m[1], anchor=m[2];\n    if(/^https?:/.test(p)) continue;\n    const target=p||f;\n    if(!fs.existsSync(target)){console.log('BROKEN PATH  '+f+' -> '+p);bad++;continue}\n    if(anchor){\n      const body=fs.readFileSync(target,'utf8');\n      const heads=[...body.matchAll(/^#{1,6} (.+)\\$/gm)].map(h=>h[1].toLowerCase().replace(/[^a-z0-9 -]/g,'').trim().replace(/ +/g,'-'));\n      if(!heads.includes(anchor.slice(1))){console.log('BROKEN ANCHOR '+f+' -> '+p+anchor);bad++}\n    }\n  }\n}\nconsole.log(bad?bad+' broken':'ALL links and anchors across all four docs resolve');\n\"; echo; echo \"=== claims cross-checked against source ===\"; echo -n \"27/30/36 in design doc: \"; grep -c \"27 minutes\\|= 27 minutes\" docs/superpowers/specs/2026-12-19-two-way-sync-design.md; echo -n \"'Six tables' true? tables in schema: \"; grep -c \"CREATE TABLE\" src/db.ts; echo -n \"nine fields: \"; node --input-type=module -e \"const {FIELDS}=await import('./src/db.ts');console.log(Object.values(FIELDS).flat().length)\"",
+  "description": "Validate all docs and re-check the factual claims"
+}
+```
+
+</details>
+
+<details><summary>tool result</summary>
+
+```
+ALL links and anchors across all four docs resolve
+
+=== claims cross-checked against source ===
+27/30/36 in design doc: 3
+'Six tables' true? tables in schema: 6
+nine fields: 9
+```
+
+</details>
+
+## Assistant · 2026-12-21T08:53:03.462Z
+
+<details><summary>tool call: <code>Bash</code></summary>
+
+```json
+{
+  "command": "echo \"=== Appendix B rows I quoted vs source ===\"; node -e \"\nconst fs=require('fs');\nconst src=fs.readFileSync('docs/superpowers/specs/2026-12-19-two-way-sync-design.md','utf8');\nconst checks=[\n 'Would refuse edits the brief explicitly allows',\n 'Timing-based; no N is right in both directions',\n 'Brief requires Node.js alone',\n 'Tripled the API calls',\n 'A watermark', // loose\n 'Extra calls, a genuine race, and guessing what counts as a match',\n 'A record-level time is an upper bound',\n];\nfor(const c of checks) console.log((src.includes(c)?'in source  ':'NOT FOUND  ')+c);\n\"; echo; echo \"=== §3 step count claim (design.md says 8) ===\"; sed -n '129,148p' docs/superpowers/specs/2026-12-19-two-way-sync-design.md | grep -cE \"^\\| \"",
+  "description": "Verify quoted reasons against the source document"
+}
+```
+
+</details>
+
+<details><summary>tool result</summary>
+
+```
+=== Appendix B rows I quoted vs source ===
+in source  Would refuse edits the brief explicitly allows
+in source  Timing-based; no N is right in both directions
+in source  Brief requires Node.js alone
+in source  Tripled the API calls
+NOT FOUND  A watermark
+in source  Extra calls, a genuine race, and guessing what counts as a match
+in source  A record-level time is an upper bound
+
+=== §3 step count claim (design.md says 8) ===
+9
+```
+
+</details>
+
+## Assistant · 2026-12-21T08:53:08.273Z
+
+<details><summary>thinking</summary>
+
+```
+
+```
+
+</details>
+
+## Assistant · 2026-12-21T08:53:09.411Z
+
+<details><summary>tool call: <code>Bash</code></summary>
+
+```json
+{
+  "command": "grep -o \"Advancing watermark.\\{0,90\\}\" docs/superpowers/specs/2026-12-19-two-way-sync-design.md",
+  "description": "Confirm the watermark row wording"
+}
+```
+
+</details>
+
+<details><summary>tool result</summary>
+
+```
+Advancing watermark | A table, an advancement rule, a metric, and a gap bug — all for no benefit, since ove
+```
+
+</details>
+
+## Assistant · 2026-12-21T08:53:12.828Z
+
+Every quoted reason traces to the source. Committing, then re-running the suite to confirm nothing moved.
+
+## Assistant · 2026-12-21T08:53:19.161Z
+
+<details><summary>tool call: <code>Bash</code></summary>
+
+```json
+{
+  "command": "git add design.md decision.md && git commit -q -m \"docs: a design overview and a decision record at the repo root\n\ndesign.md is a map, not a second design: the problem in a page, the\narchitecture, the conflict rule, the approaches chosen against the ones turned\ndown, what is guaranteed versus what rests on an unconfirmed Salesforce\ncapability, and a table pointing at each of the brief's 12 sections in the full\ndocument. Nothing is duplicated, so nothing can drift out of step with it.\n\ndecision.md gathers every significant decision in one place: what was decided,\nthe options that were on the table, why this one won, and what it costs if the\nreasoning is wrong. Grouped by when it was taken — before the design was\nlocked, during the build, and after the independent review — with a closing\nsection on the decisions that are the client's to make, not ours.\n\nBoth quote the reasoning already recorded in the design document rather than\nrestating it from memory; every link and anchor was checked.\n\nCo-Authored-By: Claude Opus 5 <noreply@anthropic.com>\" && timeout 110 node --test tests/ > \"$TEMP/z.txt\" 2>&1; echo \"tests exit=$?\"; grep -E \"^ℹ (pass|fail)\" \"$TEMP/z.txt\"; git status --short; echo \"clean | commits: $(git log --oneline | wc -l)\"",
+  "description": "Commit both files and verify the suite"
+}
+```
+
+</details>
+
+<details><summary>tool result</summary>
+
+```
+warning: in the working copy of 'decision.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'design.md', LF will be replaced by CRLF the next time Git touches it
+tests exit=0
+ℹ pass 109
+ℹ fail 0
+ M ai-chat-history/raw/23392e7a-eca1-4022-9bab-31427ef3eada.jsonl
+ M ai-chat-history/raw/69f38352-f0db-47e8-9fe4-8dc85866d6d4.jsonl
+ M ai-chat-history/raw/7d87dc7b-5675-47c2-8c56-44d889908727.jsonl
+ M ai-chat-history/raw/c753e1e1-a1be-443e-b15f-28447829f029.jsonl
+ M ai-chat-history/transcripts/01-first-read-of-the-brief.md
+ M ai-chat-history/transcripts/02-ai-first-engineering-approach.md
+ M ai-chat-history/transcripts/04-requirements-design-build.md
+clean | commits: 21
+```
+
+</details>
+
+## Assistant · 2026-12-21T08:53:33.885Z
+
+<details><summary>thinking</summary>
+
+```
+
+```
+
+</details>
+
+## Assistant · 2026-12-21T08:53:34.552Z
+
+The raw history files show as modified after the `.gitattributes` change. Checking what actually differs before touching anything:
+
+## Assistant · 2026-12-21T08:53:40.690Z
+
+<details><summary>tool call: <code>Bash</code></summary>
+
+```json
+{
+  "command": "git diff --stat ai-chat-history/ | tail -3; echo \"=== is it line endings? ===\"; git diff --numstat ai-chat-history/raw/23392e7a-eca1-4022-9bab-31427ef3eada.jsonl; echo \"=== working tree vs original source ===\"; node -e \"\nconst fs=require('fs'),cp=require('crypto');\nconst h=f=>cp.createHash('sha256').update(fs.readFileSync(f)).digest('hex').slice(0,16);\nconst a='ai-chat-history/raw/23392e7a-eca1-4022-9bab-31427ef3eada.jsonl';\nconst b='C:/Users/jeet6/.claude/projects/d--TeuityAssessment/23392e7a-eca1-4022-9bab-31427ef3eada.jsonl';\nconsole.log('worktree',fs.statSync(a).size,'source',fs.statSync(b).size, h(a)===h(b)?'IDENTICAL':'DIFFERS');\n\"",
+  "description": "Diagnose the reported modification"
+}
+```
+
+</details>
+
+<details><summary>tool result</summary>
+
+```
+warning: in the working copy of 'ai-chat-history/transcripts/01-first-read-of-the-brief.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'ai-chat-history/transcripts/02-ai-first-engineering-approach.md', LF will be replaced by CRLF the next time Git touches it
+ .../02-ai-first-engineering-approach.md            | 202 +++++++------
+ .../transcripts/04-requirements-design-build.md    |  32 +--
+ 7 files changed, 344 insertions(+), 269 deletions(-)
+=== is it line endings? ===
+2	2	ai-chat-history/raw/23392e7a-eca1-4022-9bab-31427ef3eada.jsonl
+=== working tree vs original source ===
+worktree 587185 source 587185 DIFFERS
+```
+
+</details>
+
+## Assistant · 2026-12-21T08:53:52.429Z
+
+<details><summary>thinking</summary>
+
+```
+
+```
+
+</details>
+
+## Assistant · 2026-12-21T08:53:54.233Z
+
+<details><summary>tool call: <code>Bash</code></summary>
+
+```json
+{
+  "command": "git diff ai-chat-history/raw/23392e7a-eca1-4022-9bab-31427ef3eada.jsonl | head -20 | cut -c1-200",
+  "description": "Look at the actual diff content"
+}
+```
+
+</details>
+
+<details><summary>tool result</summary>
+
+```
+diff --git a/ai-chat-history/raw/23392e7a-eca1-4022-9bab-31427ef3eada.jsonl b/ai-chat-history/raw/23392e7a-eca1-4022-9bab-31427ef3eada.jsonl
+index d151bc7..81f33e7 100644
+--- a/ai-chat-history/raw/23392e7a-eca1-4022-9bab-31427ef3eada.jsonl
++++ b/ai-chat-history/raw/23392e7a-eca1-4022-9bab-31427ef3eada.jsonl
+@@ -13,12 +13,12 @@
+ {"parentUuid":"2f1b564a-6991-4dfc-be8d-078b0355dd30","isSidechain":false,"attachment":{"type":"total_tokens_reminder","text":"<total_tokens>15000000 tokens left</total_tokens>"},"type":"attachment","
+ {"type":"file-history-snapshot","messageId":"6a550890-e9bd-436f-b2bd-1cdb8fc40295","snapshot":{"messageId":"6a550890-e9bd-436f-b2bd-1cdb8fc40295","trackedFileBackups":{},"timestamp":"2026-12-09T09:51
+ {"type":"atis-latch","atis":"","sessionId":"23392e7a-eca1-4022-9bab-31427ef3eada"}
+-{"parentUuid":"8eadb381-b1e0-437a-afc3-7103db7546df","isSidechain":false,"attachment":{"type":"session_context","context":{"userEmail":"The user's email address is manish@logiciel.io. Use this email 
++{"parentUuid":"8eadb381-b1e0-437a-afc3-7103db7546df","isSidechain":false,"attachment":{"type":"session_context","context":{"userEmail":"The user's email address is jeet6269@gmail.com. Use this email 
+ {"parentUuid":"a42b5813-71cb-4065-8c45-9bbafcd4765b","isSidechain":false,"attachment":{"type":"date","date":"2026-12-09"},"type":"attachment","uuid":"a49fecb2-d8cc-48f7-ab8f-4d9cf30cb529","timestamp"
+ {"parentUuid":"a49fecb2-d8cc-48f7-ab8f-4d9cf30cb529","isSidechain":false,"attachment":{"type":"credential_org","organizationUuid":"512490de-a5ee-43d2-9968-bf6240d1c89a"},"type":"attachment","uuid":"1
+ {"parentUuid":"1fe0c49d-31e8-4217-9839-0fadcd772714","isSidechain":false,"attachment":{"type":"prompt_snapshot","systemPrompt":["\nYou are an agent working with the user toward their goals, using you
+ {"type":"api-request-shape","sessionId":"23392e7a-eca1-4022-9bab-31427ef3eada","shapeHash":"c57cffc955f27f7c905900d3ef6f85d60efff92d42b83c3e469b53633f9ef73e","timestamp":"2026-12-09T09:51:01.647Z","v
+-{"type":"api-request-blob","sessionId":"23392e7a-eca1-4022-9bab-31427ef3eada","hash":"63c040ce912e77f47a7d233e4777d4c4e1cf0bef95d3aeff82bf95b14e21d2c4","message":{"role":"user","content":[{"type":"te
++{"type":"api-request-blob","sessionId":"23392e7a-eca1-4022-9bab-31427ef3eada","hash":"63c040ce912e77f47a7d233e4777d4c4e1cf0bef95d3aeff82bf95b14e21d2c4","message":{"role":"user","content":[{"type":"te
+ {"type":"api-request-blob","sessionId":"23392e7a-eca1-4022-9bab-31427ef3eada","hash":"1d48cbdf59ed811b1f503619897d87251d56b4c9dc51303f6688f4c7e0b22357","message":{"role":"system","content":[{"type":"
+ {"type":"api-request","sessionId":"23392e7a-eca1-4022-9bab-31427ef3eada","id":"41f1a698-1e54-47b2-8efe-f9dd9fc2e46c","timestamp":"2026-12-09T09:51:01.647Z","version":"2.1.340","querySource":"sdk","sh
+ {"type":"last-prompt","lastPrompt":"read this file and give me possible approaches using AI first Engineering  . how can plan this reuirement","leafUuid":"7d8674c6-c346-46f5-810d-ed4ae97cd030","sessi
+```
+
+</details>
+
+## Assistant · 2026-12-21T08:54:15.724Z
+
+<details><summary>thinking</summary>
+
+```
+
+```
+
+</details>
+
+## Assistant · 2026-12-21T08:54:16.525Z
+
+This matters — the diff shows a **different email address**, and the worktree, the commit, and the live source file now all disagree. Getting the facts:
+
+## Assistant · 2026-12-21T08:54:23.062Z
+
+<details><summary>tool call: <code>Bash</code></summary>
+
+```json
+{
+  "command": "node -e \"\nconst fs=require('fs'),cp=require('child_process');\nconst rel='ai-chat-history/raw/23392e7a-eca1-4022-9bab-31427ef3eada.jsonl';\nconst src='C:/Users/jeet6/.claude/projects/d--TeuityAssessment/23392e7a-eca1-4022-9bab-31427ef3eada.jsonl';\nconst committed=cp.execSync('git show HEAD:'+rel,{encoding:'buffer',maxBuffer:1e9}).toString('utf8');\nconst work=fs.readFileSync(rel,'utf8');\nconst live=fs.readFileSync(src,'utf8');\nconst pick=s=>{const m=s.match(/The user's email address is ([^.]+)\\./);return m?m[1]:'(none)'};\nconsole.log('committed blob :',pick(committed),' len',committed.length);\nconsole.log('working tree   :',pick(work),     ' len',work.length);\nconsole.log('live source    :',pick(live),     ' len',live.length);\nconsole.log();\nconsole.log('worktree == live source ?', work===live);\nconsole.log('worktree == committed   ?', work===committed);\n\"",
+  "description": "Compare committed, worktree and live source"
+}
+```
+
+</details>
+
+<details><summary>tool result</summary>
+
+```
+committed blob : manish@logiciel  len 585882
+working tree   : jeet6269@gmail  len 585882
+live source    : manish@logiciel  len 585882
+
+worktree == live source ? false
+worktree == committed   ? false
+```
+
+</details>
+
+## Assistant · 2026-12-21T08:54:37.305Z
+
+<details><summary>thinking</summary>
+
+```
+
+```
+
+</details>
+
+## Assistant · 2026-12-21T08:54:38.086Z
+
+The working copy has an email that neither the commit nor the live source has — something rewrote it in place. Re-exporting from the live source, which is the authority, and verifying:
+
+## Assistant · 2026-12-21T08:54:48.959Z
+
+<details><summary>tool call: <code>Bash</code></summary>
+
+```json
+{
+  "command": "cd \"$TEMP\" && node export.mjs > /dev/null 2>&1; cd /d/tequity_project && node -e \"\nconst fs=require('fs'),cp=require('crypto');\nconst h=f=>cp.createHash('sha256').update(fs.readFileSync(f)).digest('hex').slice(0,16);\nconst pairs=[\n ['23392e7a-eca1-4022-9bab-31427ef3eada.jsonl','C:/Users/jeet6/.claude/projects/d--TeuityAssessment/'],\n ['7d87dc7b-5675-47c2-8c56-44d889908727.jsonl','C:/Users/jeet6/.claude/projects/d--TeuityAssessment/'],\n ['c753e1e1-a1be-443e-b15f-28447829f029.jsonl','C:/Users/jeet6/.claude/projects/d--TeuityAssessment/'],\n ['69f38352-f0db-47e8-9fe4-8dc85866d6d4.jsonl','C:/Users/jeet6/.claude/projects/d--tequity-project/'],\n];\nfor(const [f,d] of pairs){\n const ok=h('ai-chat-history/raw/'+f)===h(d+f);\n console.log((ok?'IDENTICAL  ':'DIFFERS    ')+f.slice(0,8));\n}\n\"; echo; echo \"=== emails now present in the export ===\"; node -e \"\nconst fs=require('fs');let s=new Set();\nfor(const f of fs.readdirSync('ai-chat-history/raw').filter(x=>x.endsWith('.jsonl'))){\n const t=fs.readFileSync('ai-chat-history/raw/'+f,'utf8');\n for(const m of t.matchAll(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}/g)){\n  const e=m[0]; if(!/@(client|vendor)|example|acme|@x\\.com|@y\\.com|anthropic|sentry|\\.png|\\.jpg|npmjs|registry/.test(e)) s.add(e);\n }}\nconsole.log([...s].join('\\n'));\n\"",
+  "description": "Re-export and verify against the live source"
 }
 ```
 
